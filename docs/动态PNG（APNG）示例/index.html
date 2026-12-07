@@ -1,1 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>SVG选择器 · 灵活加载外部SVG</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
 
+        body {
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background: #f1f5f9;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .card {
+            max-width: 620px;
+            width: 100%;
+            background: #ffffff;
+            border-radius: 40px;
+            box-shadow: 0 20px 35px -12px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            padding: 24px 22px 32px 22px;
+            transition: all 0.2s;
+        }
+
+        h1 {
+            font-size: 1.65rem;
+            font-weight: 640;
+            letter-spacing: -0.3px;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .badge {
+            background: #e0f2fe;
+            color: #0369a1;
+            font-size: 0.7rem;
+            font-weight: 500;
+            padding: 4px 12px;
+            border-radius: 30px;
+        }
+
+        .desc {
+            color: #334155;
+            font-size: 0.9rem;
+            line-height: 1.4;
+            margin-bottom: 22px;
+            border-left: 3px solid #cbd5e1;
+            padding-left: 14px;
+        }
+
+        /* 控制栏：选择 + 重置 */
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .file-label {
+            background: #3b82f6;
+            color: white;
+            padding: 10px 18px;
+            border-radius: 60px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+            flex: 1 1 auto;
+            justify-content: center;
+        }
+
+        .file-label:active {
+            background: #2563eb;
+            transform: scale(0.97);
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .reset-btn {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            padding: 9px 18px;
+            border-radius: 60px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #1e293b;
+            cursor: pointer;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex: 0 0 auto;
+        }
+
+        .reset-btn:active {
+            background: #e2e8f0;
+            transform: scale(0.97);
+        }
+
+        .file-info {
+            font-size: 0.75rem;
+            background: #f8fafc;
+            padding: 6px 12px;
+            border-radius: 30px;
+            color: #475569;
+            display: inline-block;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .status-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+            gap: 8px;
+        }
+
+        .svg-container {
+            background: #fefce8;
+            border-radius: 32px;
+            padding: 20px;
+            margin: 8px 0 18px 0;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+            text-align: center;
+            transition: all 0.2s;
+        }
+
+        .external-svg {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+            border-radius: 20px;
+            background: #ffffff;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.05);
+        }
+
+        .info-note {
+            margin-top: 20px;
+            background: #f1f5f9;
+            border-radius: 24px;
+            padding: 14px 18px;
+            font-size: 0.85rem;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+        }
+
+        .info-note code {
+            background: #e6edf5;
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-family: 'SF Mono', 'Menlo', monospace;
+            font-size: 0.75rem;
+            word-break: break-all;
+        }
+
+        .file-path {
+            background: #0f172a;
+            color: #cbd5e6;
+            padding: 10px 14px;
+            border-radius: 20px;
+            font-family: monospace;
+            font-size: 0.7rem;
+            margin: 18px 0 10px 0;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+
+        hr {
+            margin: 20px 0 12px;
+            border: none;
+            height: 1px;
+            background: #e2e8f0;
+        }
+
+        details {
+            margin-top: 8px;
+        }
+
+        summary {
+            cursor: pointer;
+            font-size: 0.85rem;
+            color: #3b82f6;
+            font-weight: 500;
+        }
+
+        pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 16px;
+            border-radius: 24px;
+            overflow-x: auto;
+            font-size: 0.7rem;
+            white-space: pre-wrap;
+            word-break: break-word;
+            margin-top: 12px;
+        }
+
+        footer {
+            text-align: center;
+            font-size: 0.7rem;
+            color: #94a3b8;
+            margin-top: 20px;
+        }
+
+        button, .file-label {
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 12px;
+            }
+            .card {
+                padding: 18px 16px 24px 16px;
+            }
+            .toolbar {
+                gap: 10px;
+            }
+            .file-label, .reset-btn {
+                padding: 10px 16px;
+                font-size: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>
+        🧩 SVG 加载器
+        <span class="badge">可选择外部文件</span>
+    </h1>
+    <div class="desc">
+        点击下方按钮，从<strong>手机本地 / 文件管理器</strong>任意选择 <code>.svg</code> 文件。<br>
+        也支持重置加载同目录下的 <code>external.svg</code>（若存在）。
+    </div>
+
+    <!-- 控制区域 -->
+    <div class="toolbar">
+        <label class="file-label">
+            📂 选择 SVG 文件
+            <input type="file" id="svgFileInput" accept="image/svg+xml,.svg">
+        </label>
+        <button class="reset-btn" id="resetBtn">⟳ 重置默认</button>
+    </div>
+    <div class="status-row">
+        <span class="file-info" id="currentFileInfo">📄 当前：默认 (external.svg)</span>
+    </div>
+
+    <!-- SVG 展示区 -->
+    <div class="svg-container">
+        <img class="external-svg" id="svgPreview" src="external.svg" alt="外部SVG图形"
+             title="可缩放查看"
+             onerror="this.onerror=null; this.src='data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20300%20200%22%3E%3Crect%20width%3D%22300%22%20height%3D%22200%22%20fill%3D%22%23f1f5f9%22%2F%3E%3Ctext%20x%3D%22150%22%20y%3D%22110%22%20font-size%3D%2216%22%20text-anchor%3D%22middle%22%20fill%3D%22%23475569%22%3E⚠️%20未找到%20external.svg%3C%2Ftext%3E%3Ctext%20x%3D%22150%22%20y%3D%22138%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%20fill%3D%226b7280%22%3E请使用上方按钮选择任意SVG%3C%2Ftext%3E%3C%2Fsvg%3E';">
+    </div>
+
+    <!-- 提示与帮助 -->
+    <div class="info-note">
+        💡 <strong>手机操作指南</strong><br>
+        • 点击「选择 SVG 文件」→ 从相册/文件中选择任意 <code>.svg</code> 矢量图（支持外部文件）。<br>
+        • 「重置默认」会尝试加载与 <code>index.html</code> 同目录的 <code>external.svg</code>。<br>
+        • 如果未找到默认文件，会显示友好提示，您依旧可以自由选择其他 SVG。<br>
+        • SVG 支持缩放、双指手势，高清矢量展示。
+    </div>
+
+    <div class="file-path">
+        📁 传统方式：将任意 <code>something.svg</code> 和本 HTML 放同一目录后，用「重置默认」即可加载 <code>external.svg</code><br>
+        🌟 新方式：直接「选择文件」加载手机里任何外部 SVG，完全自由。
+    </div>
+
+    <hr>
+    <details>
+        <summary>📄 示例 SVG 源码（保存为 external.svg 可直接体验）</summary>
+        <pre><code>&lt;svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="100%" height="100%"&gt;
+  &lt;defs&gt;
+    &lt;linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%"&gt;
+      &lt;stop offset="0%" stop-color="#FFDEE9" /&gt;
+      &lt;stop offset="100%" stop-color="#B5FFFC" /&gt;
+    &lt;/linearGradient&gt;
+    &lt;linearGradient id="sunGrad" x1="0%" y1="0%" x2="100%" y2="100%"&gt;
+      &lt;stop offset="0%" stop-color="#FFB347" /&gt;
+      &lt;stop offset="100%" stop-color="#FF6B6B" /&gt;
+    &lt;/linearGradient&gt;
+    &lt;filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%"&gt;
+      &lt;feDropShadow dx="2" dy="3" stdDeviation="4" flood-color="#00000022" /&gt;
+    &lt;/filter&gt;
+  &lt;/defs&gt;
+  &lt;rect width="300" height="200" rx="24" ry="24" fill="url(#bgGrad)" /&gt;
+  &lt;g fill="white" opacity="0.8"&gt;
+    &lt;circle cx="220" cy="45" r="18" /&gt;
+    &lt;circle cx="242" cy="40" r="14" /&gt;
+    &lt;circle cx="200" cy="48" r="15" /&gt;
+    &lt;rect x="200" y="48" width="42" height="16" rx="8" /&gt;
+  &lt;/g&gt;
+  &lt;g fill="white" opacity="0.7"&gt;
+    &lt;circle cx="65" cy="155" r="12" /&gt;
+    &lt;circle cx="82" cy="150" r="10" /&gt;
+    &lt;circle cx="50" cy="158" r="9" /&gt;
+  &lt;/g&gt;
+  &lt;g filter="url(#softShadow)"&gt;
+    &lt;circle cx="70" cy="70" r="32" fill="url(#sunGrad)" /&gt;
+    &lt;g stroke="#FFB347" stroke-width="3" stroke-linecap="round"&gt;
+      &lt;line x1="70" y1="28" x2="70" y2="18" /&gt;
+      &lt;line x1="70" y1="112" x2="70" y2="122" /&gt;
+      &lt;line x1="28" y1="70" x2="18" y2="70" /&gt;
+      &lt;line x1="112" y1="70" x2="122" y2="70" /&gt;
+      &lt;line x1="40" y1="40" x2="33" y2="33" /&gt;
+      &lt;line x1="100" y1="40" x2="107" y2="33" /&gt;
+      &lt;line x1="40" y1="100" x2="33" y2="107" /&gt;
+      &lt;line x1="100" y1="100" x2="107" y2="107" /&gt;
+    &lt;/g&gt;
+  &lt;/g&gt;
+  &lt;g transform="translate(180, 100)"&gt;
+    &lt;circle cx="0" cy="0" r="48" fill="#FDE047" stroke="#EAB308" stroke-width="2" filter="url(#softShadow)"/&gt;
+    &lt;polygon points="-38,-32 -28,-48 -18,-34" fill="#FDE047" stroke="#EAB308" stroke-width="2" /&gt;
+    &lt;polygon points="38,-32 28,-48 18,-34" fill="#FDE047" stroke="#EAB308" stroke-width="2" /&gt;
+    &lt;polygon points="-34,-35 -28,-46 -22,-36" fill="#FFB347" /&gt;
+    &lt;polygon points="34,-35 28,-46 22,-36" fill="#FFB347" /&gt;
+    &lt;circle cx="-18" cy="-5" r="8" fill="#1E293B" /&gt;
+    &lt;circle cx="18" cy="-5" r="8" fill="#1E293B" /&gt;
+    &lt;circle cx="-15" cy="-7" r="3" fill="white" /&gt;
+    &lt;circle cx="21" cy="-7" r="3" fill="white" /&gt;
+    &lt;g stroke="#78350F" stroke-width="1.5" stroke-linecap="round" opacity="0.7"&gt;
+      &lt;line x1="-30" y1="2" x2="-12" y2="5" /&gt;
+      &lt;line x1="-28" y1="12" x2="-10" y2="10" /&gt;
+      &lt;line x1="30" y1="2" x2="12" y2="5" /&gt;
+      &lt;line x1="28" y1="12" x2="10" y2="10" /&gt;
+    &lt;/g&gt;
+    &lt;path d="M-12,15 Q0,28 12,15" fill="none" stroke="#78350F" stroke-width="2.5" stroke-linecap="round" /&gt;
+    &lt;circle cx="-28" cy="10" r="6" fill="#FF8C8C" opacity="0.5" /&gt;
+    &lt;circle cx="28" cy="10" r="6" fill="#FF8C8C" opacity="0.5" /&gt;
+  &lt;/g&gt;
+  &lt;text x="150" y="185" font-family="system-ui, sans-serif" font-size="13" font-weight="600" fill="#334155" text-anchor="middle"&gt;
+    ✨ 外部 SVG 矢量插画 ✨
+  &lt;/text&gt;
+  &lt;g fill="#FBBF24"&gt;
+    &lt;polygon points="280,30 283,38 292,38 285,43 288,52 280,47 272,52 275,43 268,38 277,38" transform="scale(0.6) translate(190, -10)" /&gt;
+    &lt;polygon points="30,170 32,176 38,176 33,180 35,186 30,182 25,186 27,180 22,176 28,176" transform="scale(0.7) translate(8, 35)" /&gt;
+  &lt;/g&gt;
+&lt;/svg&gt;</code></pre>
+    </details>
+    <footer>
+        📱 自由选择任意外部 SVG | 加载本地文件 | 手机专用适配
+    </footer>
+</div>
+
+<script>
+    (function() {
+        // DOM 元素
+        const svgImg = document.getElementById('svgPreview');
+        const fileInput = document.getElementById('svgFileInput');
+        const resetBtn = document.getElementById('resetBtn');
+        const fileInfoSpan = document.getElementById('currentFileInfo');
+
+        // 用于管理创建的 object URL，避免内存泄漏
+        let currentObjectURL = null;
+
+        // 辅助：释放当前 object URL
+        function revokeCurrentObjectURL() {
+            if (currentObjectURL) {
+                URL.revokeObjectURL(currentObjectURL);
+                currentObjectURL = null;
+            }
+        }
+
+        // 更新底部信息栏文字
+        function updateStatusText(text, isCustomFile = false) {
+            if (isCustomFile) {
+                fileInfoSpan.innerHTML = `📄 当前加载：${text}`;
+            } else {
+                fileInfoSpan.innerHTML = `📄 当前：${text}`;
+            }
+        }
+
+        // 重置为默认 external.svg (同目录)
+        function resetToDefault() {
+            // 清除之前用户选择的 objectURL
+            revokeCurrentObjectURL();
+            // 设置 img src 为 external.svg，并添加随机参数避免缓存（可选，但保留合理缓存也无伤大雅）
+            // 为了防止旧缓存，加个时间戳保证重新请求，但对手机也友好
+            const defaultSrc = `external.svg?t=${Date.now()}`;
+            svgImg.src = defaultSrc;
+            // 重新绑定 onerror 确保显示友好提示 (原有 onerror 属性依旧会生效，但我们为了防止重置后不显示文字，确保img属性存在)
+            // 原有的 img 的 onerror 已经绑定了内联 fallback，此外再显式处理一次加载失败时的信息更新
+            // 注意：onerror 会在加载失败时触发内联 data:image 回退，并更新图片内容
+            updateStatusText('external.svg (同目录)');
+            // 额外监听一次性加载成功/失败，更新更准确的状态文本
+            const handleLoadOnce = () => {
+                // 加载成功，且不是回退的dataURI时，保持正常文本
+                if (!svgImg.src.includes('data:image/svg+xml')) {
+                    updateStatusText('external.svg (加载成功)');
+                } else {
+                    // 如果 fallback 触发，显示未找到默认文件的消息，但提示可选择
+                    updateStatusText('external.svg 未找到，请用上方按钮选择 SVG');
+                }
+                svgImg.removeEventListener('load', handleLoadOnce);
+                svgImg.removeEventListener('error', handleErrorOnce);
+            };
+            const handleErrorOnce = () => {
+                // 错误时已经会调用 onerror 的 fallback，我们更新友好提示
+                updateStatusText('external.svg 缺失，请使用选择器加载外部 SVG');
+                svgImg.removeEventListener('load', handleLoadOnce);
+                svgImg.removeEventListener('error', handleErrorOnce);
+            };
+            svgImg.addEventListener('load', handleLoadOnce);
+            svgImg.addEventListener('error', handleErrorOnce);
+        }
+
+        // 处理用户选择的 SVG 文件
+        function loadUserSvgFile(file) {
+            if (!file) return;
+
+            // 检验文件类型
+            if (!file.type.match('image/svg+xml') && !file.name.toLowerCase().endsWith('.svg')) {
+                alert('请选择一个有效的 SVG 文件（扩展名 .svg）');
+                return;
+            }
+
+            // 释放之前的 object URL
+            revokeCurrentObjectURL();
+
+            // 创建新的 object URL
+            const newObjectURL = URL.createObjectURL(file);
+            currentObjectURL = newObjectURL;
+
+            // 设置图片源
+            svgImg.src = newObjectURL;
+
+            // 显示文件名
+            const fileName = file.name.length > 35 ? file.name.slice(0, 30) + '…' : file.name;
+            updateStatusText(`${fileName} (自定义)`, true);
+
+            // 监听加载完成，如果加载失败（极少见，但可能文件损坏），显示通知并恢复至默认占位提示
+            const loadHandler = () => {
+                // 检查图片是否有效，由于 SVG 可能有问题，但浏览器一般会显示破损图标。无需过度修正，
+                // 但为了体验，如果图片加载后宽度/高度为0可提示，但无伤大雅，保留一个可选检测
+                svgImg.removeEventListener('load', loadHandler);
+                svgImg.removeEventListener('error', errorHandler);
+                // 加载成功不做额外动作
+            };
+            const errorHandler = () => {
+                // 若 objectURL 加载失败（极少情况，比如文件内容不是有效 SVG），释放 objectURL 并提示
+                alert('SVG 文件无效或格式不标准，请重新选择有效的 SVG。');
+                revokeCurrentObjectURL();
+                // 回退到默认重置状态
+                resetToDefault();
+                svgImg.removeEventListener('load', loadHandler);
+                svgImg.removeEventListener('error', errorHandler);
+            };
+            svgImg.addEventListener('load', loadHandler);
+            svgImg.addEventListener('error', errorHandler);
+        }
+
+        // 文件选择监听
+        fileInput.addEventListener('change', (event) => {
+            const selectedFile = event.target.files[0];
+            if (selectedFile) {
+                loadUserSvgFile(selectedFile);
+            }
+            // 清空 input value 以允许重新选择同一个文件再次触发
+            fileInput.value = '';
+        });
+
+        // 重置按钮监听
+        resetBtn.addEventListener('click', () => {
+            resetToDefault();
+            // 同时清空文件选择器的展示（不用额外清理，重置后 URL 会回到同目录）
+            // 并清理可能剩余的 objectURL 以防万一
+            revokeCurrentObjectURL();
+            // 额外确保重置时如果有 blob url 被释放干净
+        });
+
+        // 页面初始化时，检查默认 external.svg 是否存在（通过图片的 onerror 已经内置 fallback）
+        // 首次加载会触发 img 的 onerror 或者 onload，我们更新一次状态
+        const initialStatusUpdate = () => {
+            const imgSrc = svgImg.src;
+            if (imgSrc && imgSrc.includes('data:image/svg+xml')) {
+                updateStatusText('external.svg 未找到，使用选择器加载 SVG');
+            } else if (imgSrc && !imgSrc.includes('data:image')) {
+                updateStatusText('external.svg (同目录)');
+            } else {
+                updateStatusText('准备就绪，可选任意外部 SVG');
+            }
+        };
+        // 等待一小段时间，让 img 的 onerror 或初始加载完成
+        if (svgImg.complete) {
+            initialStatusUpdate();
+        } else {
+            svgImg.addEventListener('load', initialStatusUpdate);
+            svgImg.addEventListener('error', () => {
+                updateStatusText('external.svg 未找到，请选择文件');
+            });
+        }
+
+        // 可选：添加触摸提示（如果需要，不做额外复杂处理）
+        // 安全内存清理：在页面卸载时释放 object url
+        window.addEventListener('beforeunload', () => {
+            revokeCurrentObjectURL();
+        });
+    })();
+</script>
+</body>
+</html>
