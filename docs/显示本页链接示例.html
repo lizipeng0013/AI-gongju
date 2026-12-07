@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>显示本页链接示例</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+      background: #f5f7fb;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+      margin: 0;
+    }
+    .card {
+      width: 100%;
+      max-width: 720px;
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.08);
+    }
+    h1 {
+      font-size: 20px;
+      margin: 0 0 20px;
+    }
+    p {
+      margin: 12px 0 8px;
+      color: #444;
+      font-size: 14px;
+    }
+    a {
+      color: #2563eb;
+      word-break: break-all;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+    }
+    input {
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #333;
+      background: #f9fafb;
+    }
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #1d4ed8;
+    }
+    #msg {
+      color: #16a34a;
+      font-size: 13px;
+      height: 18px;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>本页链接</h1>
+
+    <p>可点击链接：</p>
+    <a id="pageLink" href="#"></a>
+
+    <p>只读文本框：</p>
+    <div class="row">
+      <input id="urlBox" type="text" readonly>
+      <button id="copyBtn">复制</button>
+    </div>
+    <p id="msg"></p>
+  </div>
+
+  <script>
+    // 获取当前页面的完整 URL
+    const url = window.location.href;
+
+    // 1. 显示为可点击链接
+    const link = document.getElementById("pageLink");
+    link.href = url;
+    link.textContent = url;
+
+    // 2. 显示在只读输入框
+    document.getElementById("urlBox").value = url;
+
+    // 3. 复制按钮
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      const box = document.getElementById("urlBox");
+      const msg = document.getElementById("msg");
+
+      try {
+        await navigator.clipboard.writeText(url);
+        msg.textContent = "已复制到剪贴板";
+      } catch (e) {
+        // 兼容部分浏览器或本地文件打开的情况
+        box.select();
+        document.execCommand("copy");
+        msg.textContent = "已复制到剪贴板";
+      }
+
+      setTimeout(() => {
+        msg.textContent = "";
+      }, 1500);
+    });
+  </script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>

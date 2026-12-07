@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>二进制 / 十六进制 ⇄ 文件</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --border:#2a2f3a; --text:#e6e9ef;
+    --muted:#8b93a7; --accent:#4c8dff; --ok:#3ec98b; --err:#ff5c6c; --warn:#ffb84d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px;background:var(--bg);color:var(--text);
+       font:14px/1.6 system-ui,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:960px;margin:0 auto}
+  h1{font-size:18px;margin:0 0 16px;font-weight:600}
+  .tabs{display:flex;gap:6px;margin-bottom:14px}
+  .tab{background:transparent;border:1px solid var(--border);color:var(--muted);
+       border-radius:8px 8px 0 0;padding:9px 18px;font-size:13px;cursor:pointer}
+  .tab:hover{color:var(--text)}
+  .tab.active{background:var(--panel);color:var(--text);border-bottom-color:var(--panel)}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  textarea,input[type=text],select{
+    width:100%;background:#0c0e13;color:var(--text);border:1px solid var(--border);
+    border-radius:8px;padding:10px;font:13px/1.6 ui-monospace,Consolas,monospace;outline:none;
+  }
+  textarea{height:200px;resize:vertical;font-size:12px}
+  textarea:focus,input[type=text]:focus,select:focus{border-color:var(--accent)}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:12px}
+  .row > div{flex:1 1 200px}
+  .btns{flex:0 0 auto;display:flex;gap:8px}
+  button{background:var(--accent);color:#fff;border:0;border-radius:8px;
+         padding:10px 18px;font-size:14px;cursor:pointer;white-space:nowrap}
+  button:hover{filter:brightness(1.1)}
+  button:disabled{opacity:.4;cursor:not-allowed;filter:none}
+  .ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
+  .status{margin-top:14px;font-size:13px;white-space:pre-wrap;
+          font-family:ui-monospace,Consolas,monospace;color:var(--muted)}
+  .status.ok{color:var(--ok)} .status.err{color:var(--err)} .status.warn{color:var(--warn)}
+  .preview{margin-top:10px;background:#0c0e13;border:1px solid var(--border);border-radius:8px;
+           padding:10px;font:12px/1.6 ui-monospace,Consolas,monospace;max-height:220px;
+           overflow:auto;white-space:pre;color:#b9c2d4}
+  .drop{margin-top:12px;border:2px dashed var(--border);border-radius:10px;
+        padding:26px 16px;text-align:center;color:var(--muted);cursor:pointer;
+        transition:border-color .15s,background .15s}
+  .drop:hover,.drop.over{border-color:var(--accent);background:#12161d;color:var(--text)}
+  .drop p{margin:0}
+  .drop .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  .fileinfo{margin-top:12px;font-size:13px;color:var(--muted);
+            font-family:ui-monospace,Consolas,monospace;word-break:break-all}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>二进制 / 十六进制 ⇄ 文件</h1>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="encode">字符串 → 文件</button>
+    <button class="tab" data-tab="decode">文件 → 字符串</button>
+  </div>
+
+  <!-- ========== 编码方向 ========== -->
+  <div class="panel" id="panel-encode">
+    <label for="input">输入数据（可含空格、换行、逗号、分号；支持 0b / 0x 前缀）</label>
+    <textarea id="input" spellcheck="false"
+      placeholder="89 50 4E 47 0D 0A 1A 0A ..."></textarea>
+
+    <div class="row">
+      <div>
+        <label for="mode">输入格式</label>
+        <select id="mode">
+          <option value="auto">自动识别</option>
+          <option value="bin">二进制（8 位 = 1 字节）</option>
+          <option value="hex">十六进制（2 位 = 1 字节）</option>
+        </select>
+      </div>
+      <div>
+        <label for="filename">文件名（留空自动命名）</label>
+        <input type="text" id="filename" spellcheck="false" placeholder="output.png">
+      </div>
+      <div class="btns">
+        <button id="download" disabled>下载文件</button>
+        <button id="clear" class="ghost">清空</button>
+      </div>
+    </div>
+
+    <div id="status" class="status">等待输入…</div>
+    <div id="preview" class="preview" hidden></div>
+  </div>
+
+  <!-- ========== 解码方向 ========== -->
+  <div class="panel" id="panel-decode" hidden>
+    <div class="drop" id="drop">
+      <p>把文件拖到这里，或点击选择文件</p>
+      <p class="hint">文件只在浏览器本地处理，不会上传</p>
+      <input type="file" id="file" hidden>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="outFmt">输出格式</label>
+        <select id="outFmt">
+          <option value="hex-spaced">十六进制 · 空格分隔（16 字节/行）</option>
+          <option value="hex-continuous">十六进制 · 连续</option>
+          <option value="bin-spaced">二进制 · 空格分隔（8 字节/行）</option>
+          <option value="bin-continuous">二进制 · 连续</option>
+          <option value="c-array">C 数组（0x89, 0x50, …）</option>
+          <option value="base64">Base64</option>
+        </select>
+      </div>
+      <div class="btns">
+        <button id="copy" disabled>复制</button>
+        <button id="saveTxt" class="ghost" disabled>下载 .txt</button>
+      </div>
+    </div>
+
+    <div id="decStatus" class="status">尚未选择文件</div>
+    <div class="fileinfo" id="fileInfo"></div>
+    <textarea id="out" readonly spellcheck="false" hidden
+      style="margin-top:10px;height:280px" placeholder="转换结果会显示在这里"></textarea>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+
+  /* =========================================================
+     公共工具
+     ========================================================= */
+  const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0').toUpperCase());
+  const BIN = Array.from({ length: 256 }, (_, i) => i.toString(2).padStart(8, '0'));
+  const tick = () => new Promise(r => setTimeout(r, 16));
+
+  function fmtSize(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1024 / 1024).toFixed(2) + ' MB';
+  }
+
+  /* =========================================================
+     Tab 切换
+     ========================================================= */
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
+      $('panel-encode').hidden = btn.dataset.tab !== 'encode';
+      $('panel-decode').hidden = btn.dataset.tab !== 'decode';
+    });
+  });
+
+  /* =========================================================
+     方向一：字符串 → 文件
+     ========================================================= */
+  const inputEl = $('input'), modeEl = $('mode'), nameEl = $('filename');
+  const statusEl = $('status'), previewEl = $('preview'), dlEl = $('download');
+  let current = null, timer = null;
+
+  const SIGNATURES = [
+    { sig:[0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A], ext:'png',  mime:'image/png',                name:'PNG 图片' },
+    { sig:[0xFF,0xD8,0xFF],                            ext:'jpg',  mime:'image/jpeg',               name:'JPEG 图片' },
+    { sig:[0x47,0x49,0x46,0x38],                       ext:'gif',  mime:'image/gif',                name:'GIF 图片' },
+    { sig:[0x42,0x4D],                                 ext:'bmp',  mime:'image/bmp',                name:'BMP 图片' },
+    { sig:[0x25,0x50,0x44,0x46],                       ext:'pdf',  mime:'application/pdf',          name:'PDF 文档' },
+    { sig:[0x50,0x4B,0x03,0x04],                       ext:'zip',  mime:'application/zip',          name:'ZIP 压缩包' },
+    { sig:[0x1F,0x8B],                                 ext:'gz',   mime:'application/gzip',         name:'GZIP 压缩包' },
+    { sig:[0x7F,0x45,0x4C,0x46],                       ext:'elf',  mime:'application/octet-stream', name:'ELF 可执行文件' },
+    { sig:[0x49,0x44,0x33],                            ext:'mp3',  mime:'audio/mpeg',               name:'MP3 音频' },
+    { sig:[0x4F,0x67,0x67,0x53],                       ext:'ogg',  mime:'audio/ogg',                name:'OGG 音频' },
+    { sig:[0x00,0x01,0x00,0x00,0x00],                  ext:'ttf',  mime:'font/ttf',                 name:'TrueType 字体' }
+  ];
+
+  function guessType(b) {
+    if (b.length >= 12 && b[0]===0x52 && b[1]===0x49 && b[2]===0x46 && b[3]===0x46 &&
+        b[8]===0x57 && b[9]===0x45 && b[10]===0x42 && b[11]===0x50)
+      return { ext:'webp', mime:'image/webp', name:'WebP 图片' };
+    for (const s of SIGNATURES)
+      if (s.sig.every((v, i) => b[i] === v))
+        return { ext: s.ext, mime: s.mime, name: s.name };
+    return { ext:'bin', mime:'application/octet-stream', name:'未知类型' };
+  }
+
+  function parseInput(raw, mode) {
+    const tokens = raw.trim().split(/[\s,;|]+/).filter(Boolean);
+    if (!tokens.length) throw new Error('输入为空');
+
+    const s = tokens
+      .map(t => (t.length > 2 && /^0[bBxX]/.test(t)) ? t.slice(2) : t)
+      .join('');
+
+    if (mode === 'auto') {
+      if (/^[01]+$/.test(s))             mode = 'bin';
+      else if (/^[0-9a-fA-F]+$/.test(s)) mode = 'hex';
+      else {
+        const bad = [...s].find(c => !/[0-9a-fA-F]/.test(c));
+        throw new Error('无法识别：出现非法字符 ' + JSON.stringify(bad));
+      }
+    }
+
+    if (mode === 'bin') {
+      if (!/^[01]+$/.test(s)) {
+        const bad = [...s].find(c => c !== '0' && c !== '1');
+        throw new Error('二进制模式下出现非法字符 ' + JSON.stringify(bad));
+      }
+      if (s.length % 8 !== 0)
+        throw new Error('二进制长度 ' + s.length + ' 不是 8 的倍数（余 ' + (s.length % 8) +
+                        ' 位）。若数据其实是十六进制，请把格式切换为「十六进制」。');
+      const bytes = new Uint8Array(s.length / 8);
+      for (let i = 0; i < bytes.length; i++)
+        bytes[i] = parseInt(s.slice(i * 8, i * 8 + 8), 2);
+      return { bytes, mode };
+    }
+
+    if (!/^[0-9a-fA-F]+$/.test(s)) {
+      const bad = [...s].find(c => !/[0-9a-fA-F]/.test(c));
+      throw new Error('十六进制模式下出现非法字符 ' + JSON.stringify(bad));
+    }
+    if (s.length % 2 !== 0)
+      throw new Error('十六进制字符数 ' + s.length + ' 是奇数，凑不成整字节');
+    const bytes = new Uint8Array(s.length / 2);
+    for (let i = 0; i < bytes.length; i++)
+      bytes[i] = parseInt(s.slice(i * 2, i * 2 + 2), 16);
+    return { bytes, mode };
+  }
+
+  function hexDump(b, max = 128) {
+    const n = Math.min(b.length, max), lines = [];
+    for (let i = 0; i < n; i += 16) {
+      const chunk = Array.from(b.slice(i, Math.min(i + 16, n)));
+      const hex = chunk.map(x => HEX[x]).join(' ');
+      const ascii = chunk.map(x => (x >= 32 && x < 127) ? String.fromCharCode(x) : '.').join('');
+      lines.push(i.toString(16).padStart(6, '0').toUpperCase() + '  ' +
+                 hex.padEnd(47) + '  |' + ascii + '|');
+    }
+    if (b.length > max) lines.push('…（共 ' + b.length + ' 字节，仅显示前 ' + max + ' 字节）');
+    return lines.join('\n');
+  }
+
+  function render() {
+    const raw = inputEl.value;
+    if (!raw.trim()) {
+      current = null;
+      statusEl.className = 'status';
+      statusEl.textContent = '等待输入…';
+      previewEl.hidden = true;
+      dlEl.disabled = true;
+      nameEl.placeholder = 'output.png';
+      return;
+    }
+    try {
+      const { bytes, mode } = parseInput(raw, modeEl.value);
+      if (!bytes.length) throw new Error('解析结果为空');
+      const info = guessType(bytes);
+      current = { bytes, info };
+
+      statusEl.className = 'status ok';
+      statusEl.textContent =
+        '✓ 解析成功：' + bytes.length + ' 字节 / ' + bytes.length * 8 + ' 位' +
+        '   输入按「' + (mode === 'bin' ? '二进制' : '十六进制') + '」解析' +
+        '   识别类型：' + info.name + '（' + info.mime + '）';
+      previewEl.hidden = false;
+      previewEl.textContent = hexDump(bytes);
+      dlEl.disabled = false;
+      if (!nameEl.value.trim()) nameEl.placeholder = 'output.' + info.ext;
+    } catch (e) {
+      current = null;
+      statusEl.className = 'status err';
+      statusEl.textContent = '✗ ' + e.message;
+      previewEl.hidden = true;
+      dlEl.disabled = true;
+    }
+  }
+
+  function downloadFile() {
+    if (!current) return;
+    const { bytes, info } = current;
+
+    let name = nameEl.value.trim();
+    if (!name) name = 'output.' + info.ext;
+    else if (!/\.[A-Za-z0-9]{1,8}$/.test(name)) name += '.' + info.ext;
+
+    const blob = new Blob([bytes], { type: info.mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  inputEl.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(render, 200);
+  });
+  modeEl.addEventListener('change', render);
+  dlEl.addEventListener('click', downloadFile);
+  nameEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !dlEl.disabled) downloadFile();
+  });
+  $('clear').addEventListener('click', () => {
+    inputEl.value = '';
+    nameEl.value = '';
+    render();
+    inputEl.focus();
+  });
+
+  /* =========================================================
+     方向二：文件 → 字符串
+     ========================================================= */
+  const dropEl = $('drop'), fileEl = $('file'), outFmtEl = $('outFmt');
+  const decStatus = $('decStatus'), fileInfoEl = $('fileInfo'), outEl = $('out');
+  const copyEl = $('copy'), saveEl = $('saveTxt');
+
+  const PREVIEW_LIMIT = 200000;   // 预览最多显示字符数
+  const BIG_FILE = 8 * 1024 * 1024;
+
+  let currentFile = null;
+  let fullText = '';
+  let lastBytes = null;
+
+  /* ---------- 核心转换 ---------- */
+  function convert(bytes, fmt) {
+    const n = bytes.length;
+
+    if (fmt === 'base64') {
+      let s = '';
+      const CHUNK = 0x8000;
+      for (let i = 0; i < n; i += CHUNK)
+        s += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+      return btoa(s);
+    }
+
+    if (fmt === 'hex-continuous') {
+      const parts = new Array(n);
+      for (let i = 0; i < n; i++) parts[i] = HEX[bytes[i]];
+      return parts.join('');
+    }
+
+    if (fmt === 'bin-continuous') {
+      const parts = new Array(n);
+      for (let i = 0; i < n; i++) parts[i] = BIN[bytes[i]];
+      return parts.join('');
+    }
+
+    if (fmt === 'hex-spaced') {
+      const lines = [];
+      for (let i = 0; i < n; i += 16) {
+        const end = Math.min(i + 16, n), parts = [];
+        for (let j = i; j < end; j++) parts.push(HEX[bytes[j]]);
+        lines.push(parts.join(' '));
+      }
+      return lines.join('\n');
+    }
+
+    if (fmt === 'bin-spaced') {
+      const lines = [];
+      for (let i = 0; i < n; i += 8) {
+        const end = Math.min(i + 8, n), parts = [];
+        for (let j = i; j < end; j++) parts.push(BIN[bytes[j]]);
+        lines.push(parts.join(' '));
+      }
+      return lines.join('\n');
+    }
+
+    if (fmt === 'c-array') {
+      const lines = [];
+      for (let i = 0; i < n; i += 12) {
+        const end = Math.min(i + 12, n), parts = [];
+        for (let j = i; j < end; j++) parts.push('0x' + HEX[bytes[j]]);
+        lines.push('  ' + parts.join(', '));
+      }
+      return 'unsigned char data[' + n + '] = {\n' + lines.join(',\n') + '\n};';
+    }
+
+    throw new Error('未知输出格式');
+  }
+
+  /* ---------- 显示结果 ---------- */
+  function showResult(bytes, fmt, elapsed) {
+    fullText = convert(bytes, fmt);
+    lastBytes = bytes;
+
+    outEl.hidden = false;
+    outEl.value = fullText.length > PREVIEW_LIMIT
+      ? fullText.slice(0, PREVIEW_LIMIT) +
+        '\n\n…（预览已截断，完整内容共 ' + fullText.length + ' 字符，请点「下载 .txt」或「复制」）'
+      : fullText;
+
+    decStatus.className = 'status ok';
+    decStatus.textContent =
+      '✓ 转换完成：' + bytes.length + ' 字节 → ' + fullText.length + ' 字符' +
+      '  耗时 ' + elapsed.toFixed(0) + ' ms' +
+      (fullText.length > PREVIEW_LIMIT ? '  （预览已截断）' : '');
+
+    copyEl.disabled = false;
+    saveEl.disabled = false;
+  }
+
+  /* ---------- 处理文件 ---------- */
+  async function handleFile(f) {
+    if (!f) return;
+
+    if (f.size > BIG_FILE) {
+      const ok = confirm(
+        '文件大小 ' + fmtSize(f.size) + '，转换结果可能占用大量内存并让页面卡顿。\n' +
+        '是否继续？（选择「连续二进制」时文本体积约为文件的 8 倍）');
+      if (!ok) return;
+    }
+
+    currentFile = f;
+    fullText = '';
+    lastBytes = null;
+    outEl.hidden = true;
+    outEl.value = '';
+    copyEl.disabled = true;
+    saveEl.disabled = true;
+
+    fileInfoEl.textContent = f.name + '  ·  ' + fmtSize(f.size);
+    decStatus.className = 'status';
+    decStatus.textContent = '读取中…';
+    await tick();
+
+    try {
+      const buf = await f.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+
+      if (!bytes.length) {
+        decStatus.className = 'status warn';
+        decStatus.textContent = '⚠ 文件为空（0 字节），没有可转换的数据';
+        return;
+      }
+
+      decStatus.textContent = '转换中…';
+      await tick();
+
+      const t0 = performance.now();
+      showResult(bytes, outFmtEl.value, performance.now() - t0);
+    } catch (e) {
+      decStatus.className = 'status err';
+      decStatus.textContent = '✗ 读取或转换失败：' + e.message;
+    }
+  }
+
+  /* ---------- 拖放 / 选择 ---------- */
+  dropEl.addEventListener('click', () => fileEl.click());
+  fileEl.addEventListener('change', () => {
+    if (fileEl.files[0]) handleFile(fileEl.files[0]);
+    fileEl.value = '';
+  });
+  ['dragenter', 'dragover'].forEach(ev =>
+    dropEl.addEventListener(ev, e => { e.preventDefault(); dropEl.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev =>
+    dropEl.addEventListener(ev, e => { e.preventDefault(); dropEl.classList.remove('over'); }));
+  dropEl.addEventListener('drop', e => {
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) handleFile(f);
+  });
+
+  /* ---------- 换格式重新转换 ---------- */
+  outFmtEl.addEventListener('change', async () => {
+    if (!currentFile) return;
+    try {
+      const buf = await currentFile.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      if (!bytes.length) return;
+      decStatus.textContent = '转换中…';
+      await tick();
+      const t0 = performance.now();
+      showResult(bytes, outFmtEl.value, performance.now() - t0);
+    } catch (e) {
+      decStatus.className = 'status err';
+      decStatus.textContent = '✗ 转换失败：' + e.message;
+    }
+  });
+
+  /* ---------- 复制 ---------- */
+  copyEl.addEventListener('click', async () => {
+    if (!fullText) return;
+    try {
+      await navigator.clipboard.writeText(fullText);
+      const old = decStatus.textContent;
+      decStatus.className = 'status ok';
+      decStatus.textContent = '✓ 已复制 ' + fullText.length + ' 个字符到剪贴板';
+      setTimeout(() => { decStatus.textContent = old; }, 1800);
+    } catch (e) {
+      // 兜底：选中 textarea 用 execCommand 复制
+      outEl.hidden = false;
+      outEl.value = fullText;
+      outEl.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (_) {}
+      if (ok) {
+        decStatus.className = 'status ok';
+        decStatus.textContent = '✓ 已复制到剪贴板（共 ' + fullText.length + ' 字符）';
+      } else {
+        decStatus.className = 'status err';
+        decStatus.textContent = '✗ 自动复制失败，已选中文本，请按 Ctrl+C 手动复制';
+      }
+    }
+  });
+
+  /* ---------- 下载 .txt ---------- */
+  saveEl.addEventListener('click', () => {
+    if (!fullText || !currentFile) return;
+    const base = currentFile.name.replace(/\.[^.]+$/, '') || 'output';
+    const suffix = { 'base64': 'base64', 'c-array': 'c' }[outFmtEl.value] ||
+                   (outFmtEl.value.startsWith('bin') ? 'bin' : 'hex');
+    const blob = new Blob([fullText], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = base + '.' + suffix + '.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  });
+
+  /* 初始化 */
+  render();
+})();
+</script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>
