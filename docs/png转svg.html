@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="UTF-8">
+  <title>PNG to SVG Converter</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+    }
+
+    #drop-area {
+      width: 100%;
+      max-width: 500px;
+      height: 200px;
+      border: 2px dashed #ccc;
+      text-align: center;
+      padding: 10px;
+      margin: 20px auto;
+    }
+
+    #preview-container {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      margin: 20px auto;
+    }
+
+    #preview-container img {
+      max-width: 100%;
+      max-height: 400px;
+    }
+
+    #options {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin: 20px auto;
+    }
+
+    #options label {
+      margin-right: 5px;
+    }
+
+    #convert-btn {
+      display: block;
+      margin: 20px auto;
+    }
+
+    #download-btn {
+      display: none;
+      margin: 20px auto;
+    }
+
+    .button-container {
+      text-align: center;
+      margin-top: 20px;
+    }
+
+    .button-container button,
+    .button-container a {
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      text-align: center;
+      text-decoration: none;
+      display: inline-block;
+      font-size: 16px;
+      margin: 10px;
+      cursor: pointer;
+    }
+
+    #instructions {
+      text-align: center;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <h1>PNG to SVG Converter</h1>
+
+  <div id="drop-area">
+    <p>拖放PNG文件到此处，或点击选择文件。</p>
+    <input type="file" id="file-input" accept=".png" />
+  </div>
+
+  <div id="preview-container">
+    <div id="png-preview"></div>
+    <div id="svg-preview"></div>
+  </div>
+
+  <div id="options">
+    <label for="width-input">导出SVG宽度：</label>
+    <input type="number" id="width-input" min="1" value="500" />
+    <label for="height-input">高度：</label>
+    <input type="number" id="height-input" min="1" value="500" />
+  </div>
+
+  <div class="button-container">
+    <button id="convert-btn" disabled>转换为SVG</button>
+  </div>
+
+  <div class="button-container">
+    <a href="#" id="download-btn" download>下载SVG</a>
+  </div>
+
+  <div id="instructions">
+    <p>使用说明：</p>
+    <ul>
+      <li>将PNG文件拖放到虚线框内，或点击虚线框选择文件。</li>
+      <li>选择导出的SVG宽度和高度（工具将自动设定和png一样的尺寸，一般不用改）。</li>
+      <li>点击“转换为SVG”按钮进行转换。</li>
+      <li>转换完成后，点击“下载SVG”按钮下载生成的SVG文件。</li>
+    </ul>
+  </div>
+
+  <script>
+    const dropArea = document.getElementById('drop-area');
+    const fileInput = document.getElementById('file-input');
+    const convertBtn = document.getElementById('convert-btn');
+    const pngPreview = document.getElementById('png-preview');
+    const svgPreview = document.getElementById('svg-preview');
+    const downloadBtn = document.getElementById('download-btn');
+    const widthInput = document.getElementById('width-input');
+    const heightInput = document.getElementById('height-input');
+
+    // 拖放事件
+    dropArea.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropArea.classList.add('highlight');
+    });
+
+    dropArea.addEventListener('dragleave', () => {
+      dropArea.classList.remove('highlight');
+    });
+
+    dropArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropArea.classList.remove('highlight');
+      fileInput.files = e.dataTransfer.files;
+      showPreview();
+    });
+
+    // 文件选择事件
+    fileInput.addEventListener('change', () => {
+      showPreview();
+    });
+
+    // 转换按钮点击事件
+    convertBtn.addEventListener('click', () => {
+      convertToSVG();
+    });
+
+    // 显示选择的PNG预览和尺寸信息
+    function showPreview() {
+      const file = fileInput.files[0];
+      const reader = new FileReader();
+
+      reader.onload = function (e) {
+        const pngData = e.target.result;
+        const image = new Image();
+
+        image.onload = function () {
+          const width = image.width;
+          const height = image.height;
+          pngPreview.innerHTML = `<h2>PNG预览</h2><img src="${pngData}" alt="PNG预览" />`;
+          widthInput.value = width;
+          heightInput.value = height;
+          convertBtn.disabled = false;
+        };
+
+        image.src = pngData;
+      };
+
+      reader.readAsDataURL(file);
+    }
+
+// 转换PNG为SVG
+function convertToSVG() {
+  const pngData = pngPreview.querySelector('img').src;
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  const image = new Image();
+
+  image.onload = function () {
+    const width = parseInt(widthInput.value);
+    const height = parseInt(heightInput.value);
+    canvas.width = width;
+    canvas.height = height;
+    context.drawImage(image, 0, 0, width, height);
+
+    const svgData = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}"><image xlink:href="${pngData}" width="${width}" height="${height}" /></svg>`;
+    const fileName = fileInput.files[0].name.replace('.png', '');
+    downloadBtn.href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgData);
+    downloadBtn.download = `${fileName}.svg`;
+    svgPreview.innerHTML = `<h2>SVG预览</h2>${svgData}`;
+    downloadBtn.style.display = 'block';
+  };
+
+  image.src = pngData;
+}
+  </script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>

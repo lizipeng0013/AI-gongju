@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SRT字幕时间调整工具</title>
+    <style>
+        :root {
+            --primary: #4a6cf7;
+            --primary-light: #6a8af9;
+            --primary-dark: #3a5ce5;
+            --secondary: #6c757d;
+            --success: #28a745;
+            --warning: #ffc107;
+            --light: #f8f9fa;
+            --dark: #343a40;
+            --border-radius: 10px;
+            --box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            --transition: all 0.3s ease;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4edf5 100%);
+            color: var(--dark);
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            background-color: white;
+            border-radius: var(--border-radius);
+            box-shadow: var(--box-shadow);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 30px 35px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            margin: 0 0 15px;
+            font-size: 32px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .header p {
+            margin: 0;
+            opacity: 0.9;
+            font-size: 16px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .content {
+            padding: 0 35px 35px;
+        }
+
+        .alert {
+            padding: 15px 20px;
+            background-color: rgba(255, 193, 7, 0.15);
+            border: 1px solid rgba(255, 193, 7, 0.3);
+            border-radius: var(--border-radius);
+            margin-bottom: 25px;
+            color: #856404;
+            font-size: 14px;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .alert-icon {
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .alert b {
+            font-weight: 600;
+        }
+
+        .card {
+            background-color: white;
+            border-radius: var(--border-radius);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            padding: 25px;
+            margin-bottom: 25px;
+            border: 1px solid rgba(0,0,0,0.08);
+            transition: var(--transition);
+        }
+
+        .card:hover {
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title svg {
+            width: 24px;
+            height: 24px;
+            fill: var(--primary);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: var(--dark);
+        }
+
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        input[type="number"] {
+            width: 120px;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: var(--border-radius);
+            font-size: 16px;
+            transition: var(--transition);
+            background-color: #fafafa;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(74, 108, 247, 0.2);
+            background-color: white;
+        }
+
+        .input-hint {
+            color: var(--secondary);
+            font-size: 14px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: var(--border-radius);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 15px;
+            resize: vertical;
+            transition: var(--transition);
+            background-color: #fafafa;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(74, 108, 247, 0.2);
+            background-color: white;
+        }
+
+        button {
+            padding: 12px 24px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: var(--border-radius);
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        button:hover {
+            background-color: var(--primary-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .button-secondary {
+            background-color: var(--secondary);
+        }
+
+        .button-secondary:hover {
+            background-color: #5a6268;
+        }
+
+        .button-success {
+            background-color: var(--success);
+        }
+
+        .button-success:hover {
+            background-color: #218838;
+        }
+
+        .file-drop-area {
+            border: 2px dashed #cbd5e0;
+            border-radius: var(--border-radius);
+            padding: 40px 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: var(--transition);
+            background-color: #f8fafc;
+            position: relative;
+        }
+
+        .file-drop-area:hover, .file-drop-area.dragging {
+            border-color: var(--primary);
+            background-color: rgba(74, 108, 247, 0.05);
+        }
+
+        .file-drop-area input[type="file"] {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .file-drop-label {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            color: var(--secondary);
+            font-weight: 500;
+            pointer-events: none;
+        }
+
+        .file-icon {
+            width: 60px;
+            height: 60px;
+            fill: var(--primary);
+        }
+
+        .file-info {
+            margin-top: 15px;
+            padding: 12px 15px;
+            background-color: rgba(74, 108, 247, 0.05);
+            border-radius: var(--border-radius);
+            border: 1px solid rgba(74, 108, 247, 0.2);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            color: var(--dark);
+        }
+
+        .file-info svg {
+            width: 18px;
+            height: 18px;
+            fill: var(--primary);
+        }
+
+        .file-name {
+            font-weight: 500;
+        }
+
+        .file-size {
+            color: var(--secondary);
+            margin-left: auto;
+        }
+
+        .preview {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-top: 20px;
+        }
+
+        .preview-box {
+            border: 1px solid #e2e8f0;
+            border-radius: var(--border-radius);
+            overflow: hidden;
+            transition: var(--transition);
+        }
+
+        .preview-box:hover {
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+        }
+
+        .preview-header {
+            background-color: #f1f5f9;
+            padding: 15px 20px;
+            font-weight: 600;
+            color: var(--dark);
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .preview-content {
+            padding: 0;
+        }
+
+        .preview-content textarea {
+            height: 250px;
+            border: none;
+            border-radius: 0;
+            background-color: white;
+        }
+
+        .footer {
+            display: flex;
+            justify-content: center;
+            margin-top: 30px;
+        }
+
+        .footer button {
+            padding: 15px 30px;
+            font-size: 16px;
+        }
+
+        .main-icon {
+            width: 32px;
+            height: 32px;
+            fill: currentColor;
+        }
+
+        .icon {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+
+        @media (max-width: 768px) {
+            .preview {
+                grid-template-columns: 1fr;
+            }
+            
+            .input-group {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+            
+            .input-group button {
+                width: 100%;
+            }
+            
+            .header h1 {
+                flex-direction: column;
+                gap: 8px;
+            }
+            
+            .header, .content {
+                padding-left: 20px;
+                padding-right: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>
+					<svg class="main-icon" width="32" height="32" version="1.1" viewBox="-10 0 32 32" xmlns="http://www.w3.org/2000/svg">
+					 <g transform="matrix(.059771 0 0 -.059771 -9.2186 27.658)">
+					  <path d="m256-64q-72 1-129 35-58 34-92 92-34 57-35 129 1 72 35 129 34 58 92 92 57 34 129 35 72-1 129-35 58-34 92-92 34-57 35-129-1-72-35-129-34-58-92-92-57-34-129-35zm-24 256q0-13 11-19l96-64q19-12 32 6 12 19-6 33l-85 57v123q-2 22-25 24-10 0-17-7t-7-17z" fill="currentColor"/>
+					 </g>
+					</svg>
+                SRT字幕时间调整工具
+            </h1>
+            <p>快速调整SRT字幕文件的时间轴，支持拖放文件、实时预览和下载，完全离线使用</p>
+        </div>
+        
+        <div class="content">
+            <div class="alert">
+                <div class="alert-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="#856404">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+                    </svg>
+                </div>
+                <div>
+                    <b>注意：</b>修改时间后，请先点击"生成预览"查看调整效果，确认无误后再点击"下载调整后的SRT文件"。
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-title">
+					<svg width="25" height="25" version="1.1" viewBox="-10 0 25 25" xmlns="http://www.w3.org/2000/svg">
+					 <g transform="matrix(.046787 0 0 -.046787 -9.5439 21.669)">
+					  <path d="m480 64h-231q-9 22-29 35-19 13-44 13t-44-13q-20-13-29-35h-71q-14 0-23-9t-9-23 9-23 23-9h71q9-22 29-35 19-13 44-13t44 13q20 13 29 35h231q14 0 23 9t9 23-9 23-23 9zm-304-64q-14 0-23 9t-9 23 9 23 23 9 23-9 9-23-9-23-23-9zm304 224h-71q-9 22-29 35-19 13-44 13t-44-13q-20-13-29-35h-231q-14 0-23-9t-9-23 9-23 23-9h231q9-22 29-35 19-13 44-13t44 13q20 13 29 35h71q14 0 23 9t9 23-9 23-23 9zm-144-64q-14 0-23 9t-9 23 9 23 23 9 23-9 9-23-9-23-23-9zm-304 160h103q9-22 29-35 19-13 44-13t44 13q20 13 29 35h199q14 0 23 9t9 23-9 23-23 9h-199q-9 22-29 35-19 13-44 13t-44-13q-20-13-29-35h-103q-14 0-23-9t-9-23 9-23 23-9zm176 64q14 0 23-9t9-23-9-23-23-9-23 9-9 23 9 23 23 9z" fill="currentColor"/>
+					 </g>
+					</svg>
+                    时间调整设置
+                </div>
+                <div class="form-group">
+                    <label class="form-label">时间调整量（秒）</label>
+                    <div class="input-group">
+                        <input type="number" id="time-adjustment" name="time-adjustment" value="0" step="0.1">
+                        <span class="input-hint">秒（正数延后，负数提前）</span>
+                        <button type="button" id="preview-button">
+                            <svg class="icon" viewBox="0 0 24 24">
+                                <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
+                            </svg>
+                            生成预览
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-title">
+					<svg width="25" height="25" version="1.1" viewBox="-10 0 25 25" xmlns="http://www.w3.org/2000/svg">
+					 <g transform="matrix(.045725 0 0 -.045725 -9.2712 21.372)">
+					  <path d="m384 448v-128h128zm-32-128v128h-176q-20-1-34-14-13-14-14-34v-240h174l-39 39q-14 17 0 34 17 14 34 0l80-80q14-17 0-34l-80-80q-17-14-34 0-7 7-7 17t7 17l39 39h-174v-128q1-20 14-34 14-13 34-14h288q20 1 34 14 13 14 14 34v304h-127q-14 0-24 9-9 9-9 23zm-328-160q-22-2-24-24 2-22 24-24h104v48z" fill="currentColor"/>
+					 </g>
+					</svg>
+                    导入SRT文件
+                </div>
+                <div class="file-drop-area">
+                    <input type="file" id="srt-file" name="srt-file" accept=".srt">
+                    <label for="srt-file" class="file-drop-label">
+                        <svg class="file-icon" viewBox="0 0 24 24">
+                            <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/>
+                        </svg>
+                        <div>点击选择或拖放SRT文件到这里</div>
+                        <div style="font-size: 14px; margin-top: 5px; color: #6c757d;">支持.srt格式文件</div>
+                    </label>
+                </div>
+                <div id="file-info" class="file-info" style="display: none;">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
+                    </svg>
+                    <span class="file-name" id="file-name">未选择文件</span>
+                    <span class="file-size" id="file-size"></span>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-title">
+					<svg width="25" height="25" version="1.1" viewBox="-10 0 25 25" xmlns="http://www.w3.org/2000/svg">
+					 <g transform="matrix(.041386 0 0 -.041386 -9.346 20.619)">
+					  <path d="m512 0h-448q-27 1-45 19t-19 45v256q1 27 19 45t45 19h448q27-1 45-19t19-45v-256q-1-27-19-45t-45-19zm-384 268v40q-1 11-12 12h-40q-11-1-12-12v-40q1-11 12-12h40q11 1 12 12zm96 0v40q-1 11-12 12h-40q-11-1-12-12v-40q1-11 12-12h40q11 1 12 12zm96 0v40q-1 11-12 12h-40q-11-1-12-12v-40q1-11 12-12h40q11 1 12 12zm96 0v40q-1 11-12 12h-40q-11-1-12-12v-40q1-11 12-12h40q11 1 12 12zm96 0v40q-1 11-12 12h-40q-11-1-12-12v-40q1-11 12-12h40q11 1 12 12zm-384-96v40q-1 11-12 12h-40q-11-1-12-12v-40q1-11 12-12h40q11 1 12 12zm96 0v40q-1 11-12 12h-40q-11-1-12-12v-40q1-11 12-12h40q11 1 12 12zm96 0v40q-1 11-12 12h-40q-11-1-12-12v-40q1-11 12-12h40q11 1 12 12zm96 0v40q-1 11-12 12h-40q-11-1-12-12v-40q1-11 12-12h40q11 1 12 12zm96 0v40q-1 11-12 12h-40q-11-1-12-12v-40q1-11 12-12h40q11 1 12 12zm-384-96v40q-1 11-12 12h-40q-11-1-12-12v-40q1-11 12-12h40q11 1 12 12zm288 0v40q-1 11-12 12h-232q-11-1-12-12v-40q1-11 12-12h232q11 1 12 12zm96 0v40q-1 11-12 12h-40q-11-1-12-12v-40q1-11 12-12h40q11 1 12 12z" fill="currentColor"/>
+					 </g>
+					</svg>
+                    或输入SRT文本
+                </div>
+                <textarea id="srt-text" name="srt-text" placeholder="在此粘贴SRT字幕内容..."></textarea>
+            </div>
+            
+            <div class="preview">
+                <div class="preview-box">
+                    <div class="preview-header">
+                        <svg class="icon" viewBox="0 0 24 24">
+                            <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                        </svg>
+                        原始SRT内容
+                    </div>
+                    <div class="preview-content">
+                        <textarea id="original-srt" readonly></textarea>
+                    </div>
+                </div>
+                <div class="preview-box">
+                    <div class="preview-header">
+                        <svg class="icon" viewBox="0 0 24 24">
+                            <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                        </svg>
+                        调整后SRT内容
+                    </div>
+                    <div class="preview-content">
+                        <textarea id="adjusted-srt" readonly></textarea>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="footer">
+                <button type="button" id="download-button" class="button-success">
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>
+                    </svg>
+                    下载调整后的SRT文件
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // JavaScript代码
+        // 读取SRT文件或文本
+        function readSrtFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    resolve(reader.result);
+                };
+                reader.onerror = () => {
+                    reject(reader.error);
+                };
+                reader.readAsText(file);
+            });
+        }
+
+        // 解析SRT文本
+        function parseSrtText(text) {
+            const lines = text.trim().split(/\r?\n/);
+            const subtitles = [];
+            let index = 0;
+            while (index < lines.length) {
+                const id = parseInt(lines[index++]);
+                const time = lines[index++];
+                const [start, end] = time.split(' --> ').map(parseSrtTime);
+                const text = [];
+                while (index < lines.length && lines[index].trim() !== '') {
+                    text.push(lines[index++]);
+                }
+                subtitles.push({
+                    id,
+                    start,
+                    end,
+                    text: text.join('\n')
+                });
+                index++;
+            }
+            return subtitles;
+        }
+
+        // 解析SRT时间
+        function parseSrtTime(time) {
+            const [hours, minutes, secondsAndMilliseconds] = time.split(':');
+            const [seconds, milliseconds] = secondsAndMilliseconds.split(',');
+            return parseInt(hours) * 3600 + parseInt(minutes) * 60 + parseInt(seconds) + parseInt(milliseconds) / 1000;
+        }
+
+        // 格式化SRT时间
+        function formatSrtTime(time) {
+            // 确保时间不会小于0
+            time = Math.max(0, time);
+            
+            const hours = Math.floor(time / 3600);
+            const minutes = Math.floor((time - hours * 3600) / 60);
+            const seconds = Math.floor(time - hours * 3600 - minutes * 60);
+            const milliseconds = Math.round((time - Math.floor(time)) * 1000);
+            return `${padZero(hours)}:${padZero(minutes)}:${padZero(seconds)},${padZero(milliseconds, 3)}`;
+        }
+
+        // 补零
+        function padZero(number, length = 2) {
+            return number.toString().padStart(length, '0');
+        }
+
+        // 调整SRT时间，确保不会出现负数
+        function adjustSrtTime(subtitles, adjustment) {
+          return subtitles.map(subtitle => {
+            let newStart = subtitle.start + adjustment;
+            let newEnd = subtitle.end + adjustment;
+            
+            // 确保时间不会小于0
+            newStart = Math.max(0, newStart);
+            newEnd = Math.max(0, newEnd);
+            
+            // 如果开始时间大于结束时间，交换它们
+            if (newStart > newEnd) {
+              [newStart, newEnd] = [newEnd, newStart];
+            }
+            
+            // 如果开始时间和结束时间都是0，则跳过这个字幕
+            if (newStart === 0 && newEnd === 0) {
+              return null;
+            }
+            
+            return {
+              ...subtitle,
+              start: newStart,
+              end: newEnd
+            };
+          }).filter(subtitle => subtitle !== null); // 过滤掉被跳过的字幕
+        }
+
+        // 生成调整后的SRT文本
+        function generateAdjustedSrtText(subtitles) {
+            return subtitles.map(subtitle => `${subtitle.id}\n${formatSrtTime(subtitle.start)} --> ${formatSrtTime(subtitle.end)}\n${subtitle.text}`).join('\n\n');
+        }
+
+        // 下载SRT文件
+        function downloadSrtFile(text, fileName) {
+          const blob = new Blob([text], { type: 'text/plain' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          a.click();
+          URL.revokeObjectURL(url);
+        }
+
+        // 更新文件信息显示
+        function updateFileInfo(file) {
+          const fileInfo = document.getElementById('file-info');
+          const fileName = document.getElementById('file-name');
+          const fileSize = document.getElementById('file-size');
+          
+          if (file) {
+            fileName.textContent = file.name;
+            fileSize.textContent = formatFileSize(file.size);
+            fileInfo.style.display = 'flex';
+          } else {
+            fileInfo.style.display = 'none';
+          }
+        }
+
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+          if (bytes === 0) return '0 Bytes';
+          const k = 1024;
+          const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+          const i = Math.floor(Math.log(bytes) / Math.log(k));
+          return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // 处理文件选择
+        function handleFileSelect(file) {
+          // 放宽文件检查条件，只要文件名以.srt结尾就接受
+          if (file && file.name.toLowerCase().endsWith('.srt')) {
+            updateFileInfo(file);
+            
+            // 读取文件内容并设置到文本输入框
+            readSrtFile(file)
+              .then(text => {
+                document.getElementById('srt-text').value = text;
+                updatePreview();
+              })
+              .catch(error => {
+                console.error(error);
+                alert('读取SRT文件失败！');
+              });
+          } else {
+            alert('请选择有效的SRT文件（.srt格式）！');
+          }
+        }
+
+        // 更新预览
+        function updatePreview() {
+          const adjustment = parseFloat(document.getElementById('time-adjustment').value);
+          const srtText = document.getElementById('srt-text').value;
+          const srtFile = document.getElementById('srt-file').files[0];
+
+          if (srtText) {
+            try {
+              const subtitles = parseSrtText(srtText);
+              const adjustedSubtitles = adjustSrtTime(subtitles, adjustment);
+              const adjustedSrtText = generateAdjustedSrtText(adjustedSubtitles);
+              document.getElementById('original-srt').value = srtText;
+              document.getElementById('adjusted-srt').value = adjustedSrtText;
+            } catch (error) {
+              console.error(error);
+              alert('解析SRT内容失败，请检查格式是否正确！');
+            }
+          } else if (srtFile) {
+            readSrtFile(srtFile)
+              .then(text => {
+                try {
+                  const subtitles = parseSrtText(text);
+                  const adjustedSubtitles = adjustSrtTime(subtitles, adjustment);
+                  const adjustedSrtText = generateAdjustedSrtText(adjustedSubtitles);
+                  document.getElementById('original-srt').value = text;
+                  document.getElementById('adjusted-srt').value = adjustedSrtText;
+                } catch (error) {
+                  console.error(error);
+                  alert('解析SRT内容失败，请检查文件格式是否正确！');
+                }
+              })
+              .catch(error => {
+                console.error(error);
+                alert('读取SRT文件失败！');
+              });
+          } else {
+            alert('请先选择SRT文件或输入SRT文本！');
+          }
+        }
+
+        // 绑定事件监听器
+        document.getElementById('preview-button').addEventListener('click', updatePreview);
+        document.getElementById('download-button').addEventListener('click', () => {
+          const adjustedSrtText = document.getElementById('adjusted-srt').value;
+          const srtFile = document.getElementById('srt-file').files[0];
+          let fileName = 'adjusted.srt';
+
+          if (srtFile) {
+            fileName = srtFile.name.replace(/\.[^/.]+$/, "") + '-adjusted.srt';
+          }
+
+          if (adjustedSrtText) {
+            downloadSrtFile(adjustedSrtText, fileName);
+          } else {
+            alert('请先生成调整后的SRT文本！');
+          }
+        });
+
+        // 处理文件选择事件
+        document.getElementById('srt-file').addEventListener('change', event => {
+          const file = event.target.files[0];
+          if (file) {
+            handleFileSelect(file);
+          }
+        });
+
+        // 拖放文件
+        const fileDropArea = document.querySelector('.file-drop-area');
+        fileDropArea.addEventListener('dragenter', event => {
+            event.preventDefault();
+            fileDropArea.classList.add('dragging');
+        });
+        fileDropArea.addEventListener('dragover', event => {
+            event.preventDefault();
+            fileDropArea.classList.add('dragging');
+        });
+        fileDropArea.addEventListener('dragleave', event => {
+            event.preventDefault();
+            // 只有当鼠标离开文件拖放区域时才移除dragging类
+            if (!fileDropArea.contains(event.relatedTarget)) {
+                fileDropArea.classList.remove('dragging');
+            }
+        });
+        fileDropArea.addEventListener('drop', event => {
+            event.preventDefault();
+            fileDropArea.classList.remove('dragging');
+            const file = event.dataTransfer.files[0];
+            if (file) {
+                // 设置文件到input元素
+                const dataTransfer = new DataTransfer();
+                dataTransfer.items.add(file);
+                document.getElementById('srt-file').files = dataTransfer.files;
+                
+                // 处理文件
+                handleFileSelect(file);
+            }
+        });
+    </script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>

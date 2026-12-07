@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="UTF-8">
+  <title>万年历</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f2f2f2;
+      margin: 0;
+      padding: 20px;
+    }
+    
+    h1 {
+      text-align: center;
+      color: #333;
+    }
+    
+    table {
+      margin: 0 auto;
+      border-collapse: collapse;
+    }
+    
+    th, td {
+      padding: 10px;
+      text-align: center;
+      border: 1px solid #ccc;
+    }
+    
+    th {
+      background-color: #f2f2f2;
+      font-weight: bold;
+    }
+    
+    td {
+      background-color: #fff;
+    }
+    
+    .current-day {
+      background-color: #ffcc00;
+    }
+    
+    .selected-day {
+      background-color: #3399ff;
+      color: #fff;
+    }
+    
+    .today {
+      font-weight: bold;
+    }
+    
+    .navigation {
+      margin-bottom: 20px;
+    }
+    
+    .navigation button {
+      margin-right: 10px;
+    }
+    
+    .selected-date-info {
+      margin-top: 20px;
+      text-align: center;
+      font-size: 18px;
+      font-weight: bold;
+    }
+    
+    @media (max-width: 600px) {
+      table {
+        font-size: 12px;
+      }
+      
+      .selected-date-info {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>万年历</h1>
+  
+  <div class="navigation">
+    <button onclick="previousYear()">上一年</button>
+    <button onclick="previousMonth()">上一月</button>
+    <input type="date" id="date-input">
+    <button onclick="jumpToDate()">跳转</button>
+    <button onclick="nextMonth()">下一月</button>
+    <button onclick="nextYear()">下一年</button>
+  </div>
+  
+  <table id="calendar-table">
+    <thead>
+      <tr>
+        <th>周日</th>
+        <th>周一</th>
+        <th>周二</th>
+        <th>周三</th>
+        <th>周四</th>
+        <th>周五</th>
+        <th>周六</th>
+      </tr>
+    </thead>
+    <tbody>
+    </tbody>
+  </table>
+  
+  <div id="selected-date-info" class="selected-date-info"></div>
+  
+  <script>
+    // 获取当前日期
+    var currentDate = new Date();
+    
+    // 初始化日历
+    renderCalendar(currentDate);
+    
+    // 跳转到指定日期
+    function jumpToDate() {
+      var dateInput = document.getElementById('date-input').value;
+      var selectedDate = new Date(dateInput);
+      renderCalendar(selectedDate);
+    }
+    
+    // 上一年
+    function previousYear() {
+      currentDate.setFullYear(currentDate.getFullYear() - 1);
+      renderCalendar(currentDate);
+    }
+    
+    // 下一年
+    function nextYear() {
+      currentDate.setFullYear(currentDate.getFullYear() + 1);
+      renderCalendar(currentDate);
+    }
+    
+    // 上一月
+    function previousMonth() {
+      currentDate.setMonth(currentDate.getMonth() - 1);
+      renderCalendar(currentDate);
+    }
+    
+    // 下一月
+    function nextMonth() {
+      currentDate.setMonth(currentDate.getMonth() + 1);
+      renderCalendar(currentDate);
+    }
+    
+    // 渲染日历
+    function renderCalendar(date) {
+      var calendarTable = document.getElementById('calendar-table');
+      var calendarBody = calendarTable.getElementsByTagName('tbody')[0];
+      
+      // 清空日历表格
+      calendarBody.innerHTML = '';
+      
+      // 设置当前日期
+      currentDate = date;
+      
+      // 获取当前月份的第一天
+      var firstDay = new Date(date.getFullYear(), date.getMonth(), 1);
+      
+      // 获取当前月份的最后一天
+      var lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+      
+      // 获取当前月份的天数
+      var numDays = lastDay.getDate();
+      
+      // 获取当前月份的第一天是星期几
+      var firstDayOfWeek = firstDay.getDay();
+      
+      // 创建日历表格
+      var row = document.createElement('tr');
+      var dayCount = 1;
+      
+      // 添加空白格子
+      for (var i = 0; i < firstDayOfWeek; i++) {
+        var cell = document.createElement('td');
+        row.appendChild(cell);
+      }
+      
+      // 添加日期格子
+      for (var i = 0; i < 7 - firstDayOfWeek; i++) {
+        var cell = document.createElement('td');
+        cell.innerText = dayCount;
+        
+        // 设置当前日期样式
+        if (isSameDay(date, currentDate)) {
+          cell.classList.add('current-day');
+        }
+        
+        // 设置今天的样式
+        if (isSameDay(new Date(), currentDate)) {
+          cell.classList.add('today');
+        }
+        
+        // 添加点击事件
+        cell.addEventListener('click', function() {
+          var selectedDate = new Date(date.getFullYear(), date.getMonth(), this.innerText);
+          showSelectedDateInfo(selectedDate);
+        });
+        
+        row.appendChild(cell);
+        dayCount++;
+      }
+      
+      calendarBody.appendChild(row);
+      
+      // 添加剩余日期格子
+      while (dayCount <= numDays) {
+        var newRow = document.createElement('tr');
+        
+        for (var i = 0; i < 7; i++) {
+          if (dayCount > numDays) {
+            break;
+          }
+          
+          var cell = document.createElement('td');
+          cell.innerText = dayCount;
+          
+          // 设置当前日期样式
+          if (isSameDay(date, currentDate)) {
+            cell.classList.add('current-day');
+          }
+          
+          // 设置今天的样式
+          if (isSameDay(new Date(), currentDate)) {
+            cell.classList.add('today');
+          }
+          
+          // 添加点击事件
+          cell.addEventListener('click', function() {
+            var selectedDate = new Date(date.getFullYear(), date.getMonth(), this.innerText);
+            showSelectedDateInfo(selectedDate);
+          });
+          
+          newRow.appendChild(cell);
+          dayCount++;
+        }
+        
+        calendarBody.appendChild(newRow);
+      }
+    }
+    
+    // 判断两个日期是否相同
+    function isSameDay(date1, date2) {
+      return date1.getFullYear() === date2.getFullYear() &&
+             date1.getMonth() === date2.getMonth() &&
+             date1.getDate() === date2.getDate();
+    }
+    
+    // 显示选中日期的信息
+    function showSelectedDateInfo(date) {
+      var selectedDateInfo = document.getElementById('selected-date-info');
+      var options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      selectedDateInfo.innerText = '选中日期：' + date.toLocaleDateString('zh-CN', options);
+    }
+  </script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>

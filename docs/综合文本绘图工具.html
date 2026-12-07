@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>综合文本绘图工具</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+	body {
+    font-family: Arial, sans-serif;
+    margin: 20px;
+    background-color: #f5f5f5;
+}
+
+h1 {
+    text-align: center;
+    color: #333;
+}
+
+section {
+    background-color: #fff;
+    padding: 20px;
+    margin-bottom: 30px;
+    border-radius: 8px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+}
+
+h2 {
+    border-bottom: 2px solid #ddd;
+    padding-bottom: 10px;
+    color: #555;
+}
+
+.controls, .canvas-settings, .overlay-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    align-items: center;
+    margin-top: 10px;
+}
+
+.controls button, .canvas-settings button, .overlay-controls button {
+    padding: 8px 16px;
+    border: none;
+    background-color: #007BFF;
+    color: #fff;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.controls button:hover, .canvas-settings button:hover, .overlay-controls button:hover {
+    background-color: #0056b3;
+}
+
+label {
+    margin-right: 10px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+input[type="number"], input[type="color"], select, textarea {
+    padding: 5px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+
+textarea {
+    resize: vertical;
+}
+
+canvas {
+    display: block;
+    margin: 20px auto;
+    border: 2px solid #333;
+    border-radius: 4px;
+    background-color: #fafafa;
+}
+
+#download-link {
+    margin-top: 10px;
+    display: block;
+    text-align: center;
+    color: #28a745;
+    text-decoration: none;
+}
+
+#download-link:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 768px) {
+    .controls, .canvas-settings, .overlay-controls {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+	
+        /* 基本样式与响应式布局 */
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f5f5;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .container {
+            display: flex;
+            flex: 1;
+            width: 100%;
+            max-width: 1400px;
+            gap: 20px;
+            overflow: hidden;
+        }
+
+        /* 设置区 */
+        .settings {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 300px;
+            overflow-y: auto;
+            padding: 10px;
+            background-color: #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .canvas-settings, .overlay-settings {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .canvas-settings label, .overlay-settings label {
+            margin-bottom: 3px;
+            color: #555;
+            font-size: 13px;
+        }
+
+        .canvas-settings input[type="number"],
+        .canvas-settings input[type="text"],
+        .canvas-settings input[type="color"],
+        .canvas-settings textarea,
+        .canvas-settings select,
+        .overlay-settings input[type="number"],
+        .overlay-settings input[type="text"],
+        .overlay-settings input[type="color"],
+        .overlay-settings textarea,
+        .overlay-settings select {
+            width: 100%;
+            padding: 6px;
+            margin-top: 2px;
+            margin-bottom: 5px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-size: 13px;
+        }
+
+        .settings h2 {
+            margin-top: 0;
+            font-size: 16px;
+            color: #333;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 4px;
+        }
+
+        input[type="checkbox"] {
+            margin-right: 6px;
+        }
+
+        .json-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .json-buttons button {
+            flex: 1;
+            padding: 8px;
+            background-color: #555;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .json-buttons button:hover {
+            background-color: #333;
+        }
+
+        /* 预览区 */
+        .preview-container {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            gap: 20px;
+            width: 100%;
+        }
+
+        @media (min-width: 768px) {
+            .preview-container {
+                flex-direction: row;
+            }
+        }
+
+        .preview-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 10px;
+            background-color: #fafafa;
+            position: relative;
+            flex: 1;
+            max-height: 600px;
+            overflow: auto;
+        }
+
+        .preview-area h3 {
+            margin-bottom: 10px;
+            color: #333;
+            text-align: center;
+        }
+
+        canvas {
+            width: 100%;
+            height: auto;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+
+        .export-button {
+            margin-top: 10px;
+            padding: 6px 12px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .export-button:hover {
+            background-color: #45a049;
+        }
+
+        /* 新增：导出所有图片按钮 */
+        /* .export-all-button {
+            margin-top: 10px;
+            padding: 8px 16px;
+            background-color: #008CBA;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .export-all-button:hover {
+            background-color: #007bb5;
+        }*/
+
+        /* 滚动条美化 */
+        .settings::-webkit-scrollbar, .preview-container::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        .settings::-webkit-scrollbar-track, .preview-container::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        .settings::-webkit-scrollbar-thumb, .preview-container::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+
+        .settings::-webkit-scrollbar-thumb:hover, .preview-container::-webkit-scrollbar-thumb:hover {
+            background: #555; 
+        }
+    </style>
+</head>
+<body>
+    <h1>综合绘图工具</h1>
+
+    <div class="container">
+        <!-- 设置区 -->
+        <div class="settings">
+            <h2>文本绘图设置</h2>
+            <div class="canvas-settings">
+                <label>画布宽度: 
+                    <input type="number" id="canvas-width" value="800" min="100" max="2000" step="1">
+                </label>
+                <label>画布高度: 
+                    <input type="number" id="canvas-height" value="600" min="100" max="2000" step="1">
+                </label>
+                
+                <label>文本内容 (双行):</label>
+                <textarea id="text-line1" rows="2" placeholder="第一行"></textarea>
+                <textarea id="text-line2" rows="2" placeholder="第二行"></textarea>
+                
+                <label>文字颜色:
+                    <input type="color" id="text-color" value="#000000">
+                </label>
+                <label>文字大小:
+                    <input type="number" id="text-size" value="30" min="1" step="1"> px
+                </label>
+                <label>字体:
+                    <input type="text" id="text-font" placeholder="输入字体名，如 Arial">
+                </label>
+                <label>文字缩放:
+                    <input type="number" id="text-width" value="100" min="10" step="1">%
+                </label>
+                <label>文字间距:
+                    <input type="number" id="letter-spacing" value="0" min="0" step="1"> px
+                </label>
+                <label>
+                    <input type="checkbox" id="text-bold"> 粗体
+                </label>
+                <label>
+                    <input type="checkbox" id="text-italic"> 斜体
+                </label>
+                
+                <label>文本对齐方式 (第一行): 
+                    <select id="align-line1">
+                        <option value="left">左对齐</option>
+                        <option value="center">居中对齐</option>
+                        <option value="right">右对齐</option>
+                    </select>
+                </label>
+                <label>文本X位置 (第一行):
+                    <input type="number" id="x-pos-line1" value="100" min="0" step="1"> px
+                </label>
+                <label>文本Y位置 (第一行):
+                    <input type="number" id="y-pos-line1" value="100" min="0" step="1"> px
+                </label>
+                
+                <label>文本对齐方式 (第二行): 
+                    <select id="align-line2">
+                        <option value="left">左对齐</option>
+                        <option value="center">居中对齐</option>
+                        <option value="right">右对齐</option>
+                    </select>
+                </label>
+                <label>文本X位置 (第二行):
+                    <input type="number" id="x-pos-line2" value="100" min="0" step="1"> px
+                </label>
+                <label>文本Y位置 (第二行):
+                    <input type="number" id="y-pos-line2" value="150" min="0" step="1"> px
+                </label>
+                
+                <label>
+                    <input type="checkbox" id="text-shadow"> 文本阴影
+                </label>
+                <label>阴影颜色:
+                    <input type="color" id="shadow-color" value="#888888">
+                </label>
+                <label>阴影角度:
+                    <input type="number" id="shadow-angle" value="45" min="0" max="360" step="1">°
+                </label>
+                <label>阴影距离:
+                    <input type="number" id="shadow-distance" value="5" min="0" step="1"> px
+                </label>
+                <label>阴影模糊:
+                    <input type="number" id="shadow-blur" value="5" min="0" step="1"> px
+                </label>
+                
+                <label>
+                    <input type="checkbox" id="text-stroke"> 文本描边
+                </label>
+                <label>描边颜色:
+                    <input type="color" id="stroke-color" value="#000000">
+                </label>
+                <label>描边宽度:
+                    <input type="number" id="stroke-width" value="1" min="0" step="0.1"> px
+                </label>
+                <label>描边方式:
+                    <select id="stroke-style">
+                        <option value="outside">外描边</option>
+                        <option value="inside">内描边</option>
+                    </select>
+                </label>
+            </div>
+            
+            <h2>文字覆盖设置</h2>
+            <div class="overlay-settings">
+                <label>覆盖文字颜色:
+                    <input type="color" id="overlay-text-color" value="#FF0000">
+                </label>
+                <label>覆盖描边颜色:
+                    <input type="color" id="overlay-stroke-color" value="#00FF00">
+                </label>
+                <label>覆盖描边宽度:
+                    <input type="number" id="overlay-stroke-width" value="2" min="0" step="0.1"> px
+                </label>
+            </div>
+            
+            <div class="json-buttons">
+                <button id="export-json">导出设置为 JSON</button>
+                <button id="import-json">导入设置</button>
+                <input type="file" id="import-file" accept=".json" style="display:none;">
+            </div>
+        </div>
+        
+        <!-- 预览区 -->
+        <div class="preview-container">
+            <div class="preview-area" id="text-preview-area">
+                <h3>文本绘图预览</h3>
+                <canvas id="text-canvas" width="800" height="600"></canvas>
+                <button class="export-button" id="export-text-canvas">导出图片</button>
+            </div>
+            <div class="preview-area" id="overlay-preview-area">
+                <h3>文字覆盖预览</h3>
+                <canvas id="overlay-canvas" width="800" height="600"></canvas>
+                <button class="export-button" id="export-overlay-canvas">导出图片</button>
+            </div>
+			<!-- 新增：导出所有图片按钮 -->
+			<button id="export-both-canvases" class="export-button">导出所有图片</button>
+        </div>
+    </div>
+
+    <script>
+// 获取DOM元素
+const canvasWidthInput = document.getElementById('canvas-width');
+const canvasHeightInput = document.getElementById('canvas-height');
+const textLine1Input = document.getElementById('text-line1');
+const textLine2Input = document.getElementById('text-line2');
+const textColorInput = document.getElementById('text-color');
+const textSizeInput = document.getElementById('text-size');
+const textFontInput = document.getElementById('text-font');
+const textWidthInput = document.getElementById('text-width');
+const letterSpacingInput = document.getElementById('letter-spacing');
+const textBoldInput = document.getElementById('text-bold');
+const textItalicInput = document.getElementById('text-italic');
+const alignLine1Input = document.getElementById('align-line1');
+const xPosLine1Input = document.getElementById('x-pos-line1');
+const yPosLine1Input = document.getElementById('y-pos-line1');
+const alignLine2Input = document.getElementById('align-line2');
+const xPosLine2Input = document.getElementById('x-pos-line2');
+const yPosLine2Input = document.getElementById('y-pos-line2');
+const textShadowInput = document.getElementById('text-shadow');
+const shadowColorInput = document.getElementById('shadow-color');
+const shadowAngleInput = document.getElementById('shadow-angle');
+const shadowDistanceInput = document.getElementById('shadow-distance');
+const shadowBlurInput = document.getElementById('shadow-blur');
+const textStrokeInput = document.getElementById('text-stroke');
+const strokeColorInput = document.getElementById('stroke-color');
+const strokeWidthInput = document.getElementById('stroke-width');
+const strokeStyleInput = document.getElementById('stroke-style');
+const overlayTextColorInput = document.getElementById('overlay-text-color');
+const overlayStrokeColorInput = document.getElementById('overlay-stroke-color');
+const overlayStrokeWidthInput = document.getElementById('overlay-stroke-width');
+const exportTextCanvasButton = document.getElementById('export-text-canvas');
+const exportOverlayCanvasButton = document.getElementById('export-overlay-canvas');
+const exportJsonButton = document.getElementById('export-json');
+const importJsonButton = document.getElementById('import-json');
+const exportBothCanvasesButton = document.getElementById('export-both-canvases'); // 新增导出所有按钮
+const importFileInput = document.getElementById('import-file');
+
+const textCanvas = document.getElementById('text-canvas');
+const overlayCanvas = document.getElementById('overlay-canvas');
+const textCtx = textCanvas.getContext('2d');
+const overlayCtx = overlayCanvas.getContext('2d');
+
+// 设置Canvas大小
+function resizeCanvas() {
+    const width = parseInt(canvasWidthInput.value, 10);
+    const height = parseInt(canvasHeightInput.value, 10);
+    textCanvas.width = width;
+    textCanvas.height = height;
+    overlayCanvas.width = width;
+    overlayCanvas.height = height;
+    drawCanvases();
+}
+
+// 事件监听器 - 触发实时更新
+const inputs = document.querySelectorAll('.settings input, .settings textarea, .settings select');
+inputs.forEach(input => {
+    input.addEventListener('input', () => {
+        if (input === canvasWidthInput || input === canvasHeightInput) {
+            resizeCanvas();
+        } else {
+            drawCanvases();
+        }
+    });
+});
+
+// 导出图片功能 - 文本画布
+exportTextCanvasButton.addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.download = 'text_canvas.png';
+    link.href = textCanvas.toDataURL();
+    link.click();
+});
+
+// 导出图片功能 - 覆盖画布
+exportOverlayCanvasButton.addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.download = 'overlay_canvas.png';
+    link.href = overlayCanvas.toDataURL();
+    link.click();
+});
+
+// 导出所有图片功能
+exportBothCanvasesButton.addEventListener('click', () => {
+    // 导出文本画布
+    const link1 = document.createElement('a');
+    link1.download = 'text_canvas.png';
+    link1.href = textCanvas.toDataURL();
+    link1.click();
+
+    // 导出覆盖画布
+    const link2 = document.createElement('a');
+    link2.download = 'overlay_canvas.png';
+    link2.href = overlayCanvas.toDataURL();
+    link2.click();
+});
+
+// 导出设置为JSON
+exportJsonButton.addEventListener('click', () => {
+    const settings = {
+        canvasWidth: canvasWidthInput.value,
+        canvasHeight: canvasHeightInput.value,
+        textLine1: textLine1Input.value,
+        textLine2: textLine2Input.value,
+        textColor: textColorInput.value,
+        textSize: textSizeInput.value,
+        textFont: textFontInput.value,
+        textWidth: textWidthInput.value,
+        letterSpacing: letterSpacingInput.value,
+        textBold: textBoldInput.checked,
+        textItalic: textItalicInput.checked,
+        alignLine1: alignLine1Input.value,
+        xPosLine1: xPosLine1Input.value,
+        yPosLine1: yPosLine1Input.value,
+        alignLine2: alignLine2Input.value,
+        xPosLine2: xPosLine2Input.value,
+        yPosLine2: yPosLine2Input.value,
+        textShadow: textShadowInput.checked,
+        shadowColor: shadowColorInput.value,
+        shadowAngle: shadowAngleInput.value,
+        shadowDistance: shadowDistanceInput.value,
+        shadowBlur: shadowBlurInput.value,
+        textStroke: textStrokeInput.checked,
+        strokeColor: strokeColorInput.value,
+        strokeWidth: strokeWidthInput.value,
+        strokeStyle: strokeStyleInput.value,
+        overlayTextColor: overlayTextColorInput.value,
+        overlayStrokeColor: overlayStrokeColorInput.value,
+        overlayStrokeWidth: overlayStrokeWidthInput.value
+    };
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(settings, null, 2));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute("href", dataStr);
+    downloadAnchor.setAttribute("download", "settings.json");
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+});
+
+// 导入设置从JSON
+importJsonButton.addEventListener('click', () => {
+    importFileInput.click();
+});
+
+importFileInput.addEventListener('change', (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const settings = JSON.parse(e.target.result);
+            applySettings(settings);
+        } catch (error) {
+            alert('无法解析 JSON 文件。请确保文件格式正确。');
+        }
+    };
+    reader.readAsText(file);
+});
+
+// 应用设置
+function applySettings(settings) {
+    canvasWidthInput.value = settings.canvasWidth;
+    canvasHeightInput.value = settings.canvasHeight;
+    textLine1Input.value = settings.textLine1;
+    textLine2Input.value = settings.textLine2;
+    textColorInput.value = settings.textColor;
+    textSizeInput.value = settings.textSize;
+    textFontInput.value = settings.textFont;
+    textWidthInput.value = settings.textWidth;
+    letterSpacingInput.value = settings.letterSpacing;
+    textBoldInput.checked = settings.textBold;
+    textItalicInput.checked = settings.textItalic;
+    alignLine1Input.value = settings.alignLine1;
+    xPosLine1Input.value = settings.xPosLine1;
+    yPosLine1Input.value = settings.yPosLine1;
+    alignLine2Input.value = settings.alignLine2;
+    xPosLine2Input.value = settings.xPosLine2;
+    yPosLine2Input.value = settings.yPosLine2;
+    textShadowInput.checked = settings.textShadow;
+    shadowColorInput.value = settings.shadowColor;
+    shadowAngleInput.value = settings.shadowAngle;
+    shadowDistanceInput.value = settings.shadowDistance;
+    shadowBlurInput.value = settings.shadowBlur;
+    textStrokeInput.checked = settings.textStroke;
+    strokeColorInput.value = settings.strokeColor;
+    strokeWidthInput.value = settings.strokeWidth;
+    strokeStyleInput.value = settings.strokeStyle;
+    overlayTextColorInput.value = settings.overlayTextColor;
+    overlayStrokeColorInput.value = settings.overlayStrokeColor;
+    overlayStrokeWidthInput.value = settings.overlayStrokeWidth;
+
+    drawCanvases();
+}
+
+// 绘制Canvas
+function drawCanvases() {
+    // 清空Canvas
+    textCtx.clearRect(0, 0, textCanvas.width, textCanvas.height);
+    overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+    // 获取设置值
+    const width = parseInt(canvasWidthInput.value, 10);
+    const height = parseInt(canvasHeightInput.value, 10);
+    const line1 = textLine1Input.value;
+    const line2 = textLine2Input.value;
+    const color = textColorInput.value;
+    const size = parseFloat(textSizeInput.value);
+    const font = textFontInput.value || 'Arial';
+    const widthPercent = parseFloat(textWidthInput.value);
+    const letterSpacing = parseFloat(letterSpacingInput.value);
+    const isBold = textBoldInput.checked;
+    const isItalic = textItalicInput.checked;
+    const align1 = alignLine1Input.value;
+    const x1 = parseFloat(xPosLine1Input.value);
+    const y1 = parseFloat(yPosLine1Input.value);
+    const align2 = alignLine2Input.value;
+    const x2 = parseFloat(xPosLine2Input.value);
+    const y2 = parseFloat(yPosLine2Input.value);
+    const hasShadow = textShadowInput.checked;
+    const shadowColor = shadowColorInput.value;
+    const shadowAngle = parseFloat(shadowAngleInput.value);
+    const shadowDistance = parseFloat(shadowDistanceInput.value);
+    const shadowBlur = parseFloat(shadowBlurInput.value);
+    const hasStroke = textStrokeInput.checked;
+    const strokeColor = strokeColorInput.value;
+    const strokeWidth = parseFloat(strokeWidthInput.value);
+    const strokeStyle = strokeStyleInput.value;
+    const overlayTextColor = overlayTextColorInput.value;
+    const overlayStrokeColor = overlayStrokeColorInput.value;
+    const overlayStrokeWidth = parseFloat(overlayStrokeWidthInput.value);
+
+    // 设置字体样式
+    let fontStyle = '';
+    if (isItalic) fontStyle += 'italic ';
+    if (isBold) fontStyle += 'bold ';
+    fontStyle += `${size}px ${font}`;
+    textCtx.font = fontStyle;
+    overlayCtx.font = fontStyle;
+
+    // 设置文字颜色
+    textCtx.fillStyle = color;
+    overlayCtx.fillStyle = overlayTextColor;
+
+    // 计算阴影偏移
+    let shadowOffsetX = 0;
+    let shadowOffsetY = 0;
+    if (hasShadow) {
+        const rad = shadowAngle * Math.PI / 180;
+        shadowOffsetX = shadowDistance * Math.cos(rad);
+        shadowOffsetY = shadowDistance * Math.sin(rad);
+        
+        textCtx.shadowColor = shadowColor;
+        textCtx.shadowOffsetX = shadowOffsetX;
+        textCtx.shadowOffsetY = shadowOffsetY;
+        textCtx.shadowBlur = shadowBlur;
+
+        overlayCtx.shadowColor = shadowColor;
+        overlayCtx.shadowOffsetX = shadowOffsetX;
+        overlayCtx.shadowOffsetY = shadowOffsetY;
+        overlayCtx.shadowBlur = shadowBlur;
+    } else {
+        textCtx.shadowColor = 'transparent';
+        textCtx.shadowOffsetX = 0;
+        textCtx.shadowOffsetY = 0;
+        textCtx.shadowBlur = 0;
+
+        overlayCtx.shadowColor = 'transparent';
+        overlayCtx.shadowOffsetX = 0;
+        overlayCtx.shadowOffsetY = 0;
+        overlayCtx.shadowBlur = 0;
+    }
+
+    // 设置描边
+    if (hasStroke) {
+        textCtx.strokeStyle = strokeColor;
+        textCtx.lineWidth = strokeWidth;
+        overlayCtx.strokeStyle = overlayStrokeColor;
+        overlayCtx.lineWidth = overlayStrokeWidth;
+    } else {
+        textCtx.strokeStyle = 'transparent';
+        overlayCtx.strokeStyle = 'transparent';
+    }
+
+    // 设置描边方式
+    if (hasStroke) {
+        if (strokeStyle === 'inside') {
+            textCtx.lineJoin = 'round';
+            overlayCtx.lineJoin = 'round';
+        } else {
+            textCtx.lineJoin = 'miter';
+            overlayCtx.lineJoin = 'miter';
+        }
+    }
+
+    // 调整字体大小以实现文字宽度比例
+    const adjustedSize = size * (widthPercent / 100);
+    let adjustedFontStyle = '';
+    if (isItalic) adjustedFontStyle += 'italic ';
+    if (isBold) adjustedFontStyle += 'bold ';
+    adjustedFontStyle += `${adjustedSize}px ${font}`;
+    textCtx.font = adjustedFontStyle;
+    overlayCtx.font = adjustedFontStyle;
+
+    // 设置文本对齐方式
+    textCtx.textAlign = 'left'; // 手动处理对齐
+    overlayCtx.textAlign = 'left';
+
+    // 绘制文字主体
+    drawTextWithLetterSpacing(textCtx, line1, x1, y1, letterSpacing, align1, widthPercent, strokeStyle);
+    drawTextWithLetterSpacing(textCtx, line2, x2, y2, letterSpacing, align2, widthPercent, strokeStyle);
+
+    // 绘制文字覆盖
+    overlayCtx.fillStyle = overlayTextColor;
+    if (hasStroke) {
+        overlayCtx.strokeStyle = overlayStrokeColor;
+        overlayCtx.lineWidth = overlayStrokeWidth;
+    } else {
+        overlayCtx.strokeStyle = 'transparent';
+    }
+    drawTextWithLetterSpacing(overlayCtx, line1, x1, y1, letterSpacing, align1, widthPercent, strokeStyle);
+    drawTextWithLetterSpacing(overlayCtx, line2, x2, y2, letterSpacing, align2, widthPercent, strokeStyle);
+}
+
+// 手动绘制带字间距的文字
+function drawTextWithLetterSpacing(ctx, text, x, y, letterSpacing, alignment, widthPercent, strokeStyle) {
+    const letters = text.split('');
+    let currentX = x;
+
+    // 计算总宽度
+    let totalWidth = letters.reduce((acc, letter) => acc + ctx.measureText(letter).width + letterSpacing, -letterSpacing);
+    if (alignment === 'center') {
+        currentX = x - totalWidth / 2;
+    } else if (alignment === 'right') {
+        currentX = x - totalWidth;
+    }
+
+    ctx.textBaseline = 'top';
+    letters.forEach(letter => {
+        if (strokeStyle === 'inside') {
+            ctx.save();
+            ctx.beginPath();
+            ctx.fillText(letter, currentX, y);
+            ctx.strokeText(letter, currentX, y);
+            ctx.clip();
+            ctx.restore();
+        } else {
+            ctx.fillText(letter, currentX, y);
+            if (ctx.strokeStyle !== 'transparent') {
+                ctx.strokeText(letter, currentX, y);
+            }
+        }
+        const letterWidth = ctx.measureText(letter).width;
+        currentX += letterWidth + letterSpacing;
+    });
+}
+
+// 导出前调整Canvas大小
+function adjustCanvasSize() {
+    resizeCanvas();
+}
+
+// 初始绘制
+adjustCanvasSize();
+
+// 实现响应式Canvas大小
+window.addEventListener('resize', () => {
+    adjustCanvasSize();
+});
+
+// 增加预览区点击全屏功能，仅全屏绘图画布
+const textCanvasElement = document.getElementById('text-canvas');
+const overlayCanvasElement = document.getElementById('overlay-canvas');
+
+// 全屏函数
+function openFullscreen(element) {
+    if (element.requestFullscreen) {
+        element.requestFullscreen();
+    } else if (element.mozRequestFullScreen) { // Firefox
+        element.mozRequestFullScreen();
+    } else if (element.webkitRequestFullscreen) { // Chrome, Safari & Opera
+        element.webkitRequestFullscreen();
+    } else if (element.msRequestFullscreen) { // IE/Edge
+        element.msRequestFullscreen();
+    }
+}
+
+// 退出全屏函数
+function closeFullscreen() {
+    if (document.exitFullscreen) {
+        document.exitFullscreen();
+    } else if (document.mozCancelFullScreen) { // Firefox
+        document.mozCancelFullScreen();
+    } else if (document.webkitExitFullscreen) { // Chrome, Safari and Opera
+        document.webkitExitFullscreen();
+    } else if (document.msExitFullscreen) { // IE/Edge
+        document.msExitFullscreen();
+    }
+}
+
+// 绑定点击事件，仅绑定到canvas
+textCanvasElement.addEventListener('click', (event) => {
+    // 阻止事件冒泡，避免触发父级的点击事件
+    event.stopPropagation();
+    openFullscreen(textCanvasElement);
+});
+
+overlayCanvasElement.addEventListener('click', (event) => {
+    event.stopPropagation();
+    openFullscreen(overlayCanvasElement);
+});
+
+// 绑定键盘事件，按Esc退出全屏
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+        closeFullscreen();
+    }
+});
+	</script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>

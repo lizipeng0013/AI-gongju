@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="UTF-8">
+	<title>LRC字幕提取工具</title>
+
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+  }
+  .container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+  .dropzone {
+    border: 2px dashed #ccc;
+    padding: 20px;
+    margin-bottom: 20px;
+    text-align: center;
+    cursor: pointer;
+  }
+  .dropzone:hover {
+    background-color: #f9f9f9;
+  }
+  .dropzone p {
+    margin: 0;
+    font-size: 16px;
+    color: #666;
+  }
+  #output-container {
+    border: 1px solid #ccc;
+    padding: 10px;
+    margin-bottom: 20px;
+  }
+  #output {
+    height: 300px;
+    overflow-y: scroll;
+    padding: 10px;
+  }
+  #output p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  button {
+    font-size: 16px;
+    padding: 10px;
+    background-color: #007bff;
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+  }
+  button:hover {
+    background-color: #0062cc;
+  }
+  button:active {
+    background-color: #005cbf;
+  }
+  #download-link,
+  #copy-btn {
+    display: inline-block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  #download-link {
+    display: block;
+    margin-top: 20px;
+    padding: 10px;
+    background-color: #007bff;
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+  }
+  #download-link:hover {
+    background-color: #0062cc;
+  }
+  #download-link:active {
+    background-color: #005cbf;
+  }
+  #copy-btn {
+    display: block;
+    margin-top: 20px;
+    padding: 10px;
+    background-color: #007bff;
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+  }
+  #copy-btn:hover {
+    background-color: #0062cc;
+  }
+  #copy-btn:active {
+    background-color: #005cbf;
+  }
+  #extract-btn {
+    display: none;
+  }
+  #file-info {
+    font-size: 16px;
+    margin-bottom: 10px;
+    font-weight: bold;
+    text-shadow: 1px 1px 2px #ccc;
+  }
+</style>
+
+</head>
+<body>
+	<div class="container">
+		<h1>LRC字幕提取工具</h1>
+		<div id="dropzone" class="dropzone">
+			<p>拖放LRC文件到此处或者点击选择文件</p>
+			<input type="file" id="file-input" accept=".lrc" style="display: none;">
+		</div>
+		<div>
+			<a id="download-link" href="#" download="subtitle.txt" style="display: none;">下载提取结果</a>
+			<button id="copy-btn" onclick="copyToClipboard()">复制提取结果</button>
+		</div>
+		<div id="file-info"></div>
+		<div id="output-container">
+			<h2 id="output-info" style="margin-top: 0;">提取出的字幕文本</h2>
+			<textarea id="output"></textarea>
+		</div>
+	</div>
+	<script>
+		const dropzone = document.getElementById('dropzone');
+		const output = document.getElementById('output');
+		const downloadLink = document.getElementById('download-link');
+		const copyBtn = document.getElementById('copy-btn');
+		const fileInput = document.getElementById('file-input');
+		const fileInfo = document.getElementById('file-info');
+		const outputInfo = document.getElementById('output-info');
+
+		dropzone.addEventListener('click', () => {
+			fileInput.click();
+		});
+
+		dropzone.addEventListener('dragover', (event) => {
+			event.preventDefault();
+			dropzone.classList.add('dragover');
+		});
+
+		dropzone.addEventListener('dragleave', (event) => {
+			event.preventDefault();
+			dropzone.classList.remove('dragover');
+		});
+
+		dropzone.addEventListener('drop', (event) => {
+			event.preventDefault();
+			dropzone.classList.remove('dragover');
+			handleFileSelect(event.dataTransfer.files[0]);
+		});
+
+		fileInput.addEventListener('change', () => {
+			handleFileSelect(fileInput.files[0]);
+		});
+
+		function handleFileSelect(file) {
+			if (!/\.lrc$/i.test(file.name)) {
+				alert('请选择LRC格式的文件');
+				return;
+			}
+			fileInfo.innerHTML = `已选择文件：${file.name}`;
+			const reader = new FileReader();
+			reader.onload = (event) => {
+				const subtitles = parseLrc(event.target.result);
+				output.value = subtitles.join('\r\n');
+				outputInfo.innerHTML = `提取出的字幕文本（共 ${subtitles.length} 行）`;
+				downloadLink.download = `${file.name.replace(/\.[^/.]+$/, "")}.txt`;
+				downloadLink.href = `data:text/plain;charset=utf-8,${encodeURIComponent(subtitles.join('\r\n'))}`;
+				downloadLink.style.display = 'block';
+				copyBtn.style.display = 'block';
+			};
+			reader.readAsText(file, 'UTF-8');
+		}
+
+		function parseLrc(lrc) {
+			const lines = lrc.split('\n').map(line => line.trim());
+			const subtitles = [];
+			for (let i = 0; i < lines.length; i++) {
+				if (lines[i].startsWith('[')) {
+					const text = lines[i].split(']')[1];
+					if (text) {
+						subtitles.push(text.trim());
+					}
+				}
+			}
+			return subtitles;
+		}
+
+		function copyToClipboard() {
+			output.select();
+			document.execCommand("copy");
+			alert("已复制到剪贴板");
+		}
+	</script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,2039 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>拼长图 · 高级版</title>
+    <style>
+        /* ===== 全局重置 ===== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: #f0f3f8;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 16px;
+            transition: background 0.2s;
+        }
+
+        /* ===== 主容器 ===== */
+        .app-wrapper {
+            width: 100%;
+            max-width: 1400px;
+            height: 96vh;
+            max-height: 900px;
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            background: transparent;
+            transition: all 0.25s ease;
+        }
+
+        /* ===== 布局容器 (flex 行/列 由 JS 控制) ===== */
+        .layout-container {
+            display: flex;
+            flex: 1;
+            min-height: 0;
+            gap: 20px;
+            transition: flex-direction 0.3s ease, gap 0.3s ease;
+        }
+
+        .layout-container.narrow {
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .layout-container.wide {
+            flex-direction: row;
+            gap: 24px;
+        }
+
+        /* ===== 左面板 ===== */
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            background: #ffffff;
+            border-radius: 28px;
+            box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.10);
+            padding: 24px 22px 20px;
+            overflow: hidden;
+            flex: 1;
+            min-height: 0;
+            transition: padding 0.25s ease, border-radius 0.25s ease;
+            height: 100%;
+        }
+
+        .layout-container.wide .left-panel {
+            flex: 1.2;
+            min-width: 360px;
+        }
+
+        .layout-container.narrow .left-panel {
+            flex: 0 0 auto;
+            max-height: 58vh;
+        }
+
+        /* ===== 右面板 ===== */
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            background: #ffffff;
+            border-radius: 28px;
+            box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.10);
+            padding: 24px 22px 20px;
+            overflow: hidden;
+            flex: 1;
+            min-height: 0;
+            transition: padding 0.25s ease, border-radius 0.25s ease;
+        }
+
+        .layout-container.wide .right-panel {
+            flex: 1;
+            min-width: 300px;
+        }
+
+        .layout-container.narrow .right-panel {
+            flex: 0 0 auto;
+            min-height: 200px;
+            max-height: 42vh;
+        }
+
+        /* ===== 滚动区域 ===== */
+        .left-scroll {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding-right: 4px;
+            -webkit-overflow-scrolling: touch;
+            min-height: 0;
+        }
+
+        .left-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .left-scroll::-webkit-scrollbar-track {
+            background: #eef2f7;
+            border-radius: 10px;
+        }
+        .left-scroll::-webkit-scrollbar-thumb {
+            background: #b6c8e0;
+            border-radius: 10px;
+        }
+
+        .right-scroll {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            -webkit-overflow-scrolling: touch;
+            min-height: 0;
+        }
+
+        .right-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .right-scroll::-webkit-scrollbar-track {
+            background: #eef2f7;
+            border-radius: 10px;
+        }
+        .right-scroll::-webkit-scrollbar-thumb {
+            background: #b6c8e0;
+            border-radius: 10px;
+        }
+
+        /* ===== 标题 ===== */
+        .header {
+            flex-shrink: 0;
+            margin-bottom: 12px;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+            color: #0b1b33;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .header .sub {
+            color: #5e6f8d;
+            font-size: 14px;
+            font-weight: 400;
+            border-left: 3px solid #3b7cff;
+            padding-left: 14px;
+            background: #f0f4fe;
+            border-radius: 0 12px 12px 0;
+            line-height: 1.5;
+            margin-top: 2px;
+        }
+
+        /* ===== 上传区域 ===== */
+        .upload-area {
+            flex-shrink: 0;
+            background: #f8faff;
+            border: 2px dashed #cbd5e1;
+            border-radius: 20px;
+            padding: 18px 16px;
+            text-align: center;
+            transition: background 0.2s, border-color 0.2s;
+            cursor: pointer;
+            position: relative;
+            margin-bottom: 12px;
+        }
+
+        .upload-area:hover {
+            background: #f0f5ff;
+            border-color: #3b7cff;
+        }
+
+        .upload-area input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .upload-icon {
+            font-size: 30px;
+            line-height: 1;
+            margin-bottom: 2px;
+        }
+
+        .upload-text {
+            font-size: 15px;
+            font-weight: 500;
+            color: #1e2a44;
+        }
+
+        .upload-hint {
+            font-size: 12px;
+            color: #6b7a9a;
+            margin-top: 2px;
+        }
+
+        /* ===== 图片列表 ===== */
+        .preview-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin: 6px 0 10px;
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 2px;
+            -webkit-overflow-scrolling: touch;
+            min-height: 60px;
+            max-height: none;
+        }
+
+        .preview-list::-webkit-scrollbar {
+            width: 4px;
+        }
+        .preview-list::-webkit-scrollbar-track {
+            background: #eef2f7;
+            border-radius: 10px;
+        }
+        .preview-list::-webkit-scrollbar-thumb {
+            background: #b6c8e0;
+            border-radius: 10px;
+        }
+
+        .image-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #f8fafd;
+            border-radius: 14px;
+            padding: 6px 10px 6px 6px;
+            border: 1px solid #e9edf4;
+            transition: background 0.15s, box-shadow 0.15s;
+            cursor: default;
+            flex-wrap: nowrap;
+        }
+
+        .image-item.dragging {
+            opacity: 0.5;
+            transform: scale(0.97);
+            border-color: #3b7cff;
+            background: #eaf1fe;
+        }
+
+        .image-item.drag-over {
+            border-color: #3b7cff;
+            background: #e1ecfe;
+            box-shadow: inset 0 0 0 2px #3b7cff;
+        }
+
+        .image-item .thumb {
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            object-fit: cover;
+            border-radius: 10px;
+            background: #eef2f7;
+            border: 1px solid #dce2ec;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+
+        .image-item .thumb:hover {
+            transform: scale(1.04);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .image-item .info {
+            flex: 1;
+            font-size: 12px;
+            color: #1f2a44;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-width: 60px;
+            cursor: pointer;
+            padding: 2px 4px;
+            border-radius: 6px;
+            transition: background 0.12s;
+            pointer-events: auto;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .image-item .info:hover {
+            background: rgba(59, 124, 255, 0.06);
+        }
+
+        .image-item .info .name {
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            pointer-events: none;
+        }
+
+        .image-item .info .size {
+            font-size: 10px;
+            color: #6d7d9e;
+            pointer-events: none;
+            line-height: 1.4;
+        }
+
+        .image-item .scale-wrap {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+            pointer-events: auto;
+        }
+
+        .image-item .scale-wrap input[type="range"] {
+            width: 56px;
+            height: 4px;
+            -webkit-appearance: none;
+            background: #d0d9e8;
+            border-radius: 4px;
+            outline: none;
+        }
+
+        .image-item .scale-wrap input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #1a2c4e;
+            cursor: pointer;
+            border: none;
+        }
+
+        .image-item .scale-wrap input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #1a2c4e;
+            cursor: pointer;
+            border: none;
+        }
+
+        .image-item .scale-wrap .scale-val {
+            font-size: 11px;
+            font-weight: 500;
+            color: #1a2c4e;
+            min-width: 24px;
+            text-align: center;
+        }
+
+        .image-item .remove-btn {
+            background: none;
+            border: none;
+            font-size: 18px;
+            cursor: pointer;
+            color: #8f9eb9;
+            padding: 2px 4px;
+            border-radius: 30px;
+            transition: 0.15s;
+            line-height: 1;
+            touch-action: manipulation;
+            flex-shrink: 0;
+        }
+
+        .image-item .remove-btn:hover {
+            background: #ffeaee;
+            color: #d14c6a;
+        }
+
+        .image-item .drag-handle {
+            font-size: 18px;
+            color: #9aabc4;
+            padding: 4px 2px;
+            cursor: grab;
+            touch-action: none;
+            line-height: 1;
+            user-select: none;
+            -webkit-user-select: none;
+            flex-shrink: 0;
+        }
+
+        .image-item .drag-handle:active {
+            cursor: grabbing;
+        }
+
+        .empty-hint {
+            text-align: center;
+            color: #8a9bb8;
+            padding: 18px 0;
+            font-size: 14px;
+        }
+
+        /* ===== 选项行 ===== */
+        .options-row {
+            flex-shrink: 0;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px 16px;
+            background: #f8faff;
+            border-radius: 16px;
+            padding: 10px 14px;
+            margin: 4px 0 10px;
+            border: 1px solid #e9edf4;
+        }
+
+        .options-row label {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 13px;
+            color: #1f2a44;
+            font-weight: 500;
+        }
+
+        .options-row select,
+        .options-row input[type="number"] {
+            padding: 4px 8px;
+            border-radius: 30px;
+            border: 1px solid #d0d9e8;
+            background: white;
+            font-size: 13px;
+            width: auto;
+            min-width: 70px;
+            outline: none;
+        }
+
+        .options-row input[type="number"] {
+            width: 78px;
+        }
+
+        .options-row .hint {
+            font-size: 11px;
+            color: #6d7d9e;
+            margin-left: 0px;
+        }
+
+        /* ===== 清空+计数行 ===== */
+        .clear-row {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 0 8px 0;
+            justify-content: flex-start;
+        }
+
+        /* ===== 底部操作栏 ===== */
+        .action-bar {
+            flex-shrink: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-top: auto;
+            padding-top: 14px;
+            border-top: 1px solid #eef2f7;
+            width: 100%;
+        }
+
+        .btn {
+            background: #eef2f9;
+            border: none;
+            border-radius: 60px;
+            padding: 8px 18px;
+            font-weight: 550;
+            font-size: 14px;
+            color: #1a2744;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+            touch-action: manipulation;
+            white-space: nowrap;
+        }
+
+        .btn-primary {
+            background: #1a2c4e;
+            color: white;
+            box-shadow: 0 4px 12px rgba(26, 44, 78, 0.20);
+            padding: 10px 32px;
+            font-size: 16px;
+            min-width: 160px;
+            justify-content: center;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #0f1e3a;
+            transform: scale(0.97);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid #cfdae9;
+        }
+
+        .btn-outline:hover {
+            background: #f0f4fe;
+            border-color: #9aafcc;
+        }
+
+        .btn-danger {
+            color: #b13e56;
+            border-color: #f7d9df;
+            background: #fff5f7;
+        }
+
+        .btn-danger:hover {
+            background: #ffe6eb;
+        }
+
+        .status-badge {
+            font-size: 13px;
+            color: #3d5a78;
+            background: #eef3fa;
+            padding: 2px 14px;
+            border-radius: 40px;
+            display: inline-block;
+        }
+
+        /* ===== 右侧预览区 ===== */
+        .result-area {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            gap: 12px;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .result-area.active {
+            display: flex;
+        }
+
+        .result-area .canvas-wrap {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .result-area .canvas-wrap canvas {
+            max-width: 100%;
+            max-height: 100%;
+            border-radius: 14px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+            background: #fafcff;
+            border: 1px solid #e2eaf5;
+            object-fit: contain;
+        }
+
+        .result-area .empty-preview {
+            color: #8a9bb8;
+            font-size: 15px;
+            text-align: center;
+            padding: 20px;
+        }
+
+        /* ===== 下载按钮 ===== */
+        .download-wrap {
+            flex-shrink: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding-top: 12px;
+            margin-top: auto;
+            border-top: 1px solid #eef2f7;
+            width: 100%;
+        }
+
+        .download-btn {
+            background: #1f8b4c;
+            color: white;
+            border: none;
+            padding: 10px 32px;
+            border-radius: 60px;
+            font-weight: 600;
+            font-size: 16px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 14px rgba(31, 139, 76, 0.25);
+            transition: 0.2s;
+            cursor: pointer;
+            border: 1px solid #1a7a41;
+            touch-action: manipulation;
+            min-width: 160px;
+            justify-content: center;
+        }
+
+        .download-btn:hover:not(:disabled) {
+            background: #13733e;
+            transform: scale(0.97);
+        }
+
+        .download-btn:disabled {
+            opacity: 0.5;
+            pointer-events: none;
+            background: #8f9eb9;
+            border-color: #7a8ba8;
+            box-shadow: none;
+        }
+
+        .right-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #8a9bb8;
+            font-size: 15px;
+            gap: 8px;
+            height: 100%;
+            width: 100%;
+            text-align: center;
+            padding: 20px;
+            flex: 1;
+        }
+
+        .right-placeholder .big-icon {
+            font-size: 48px;
+            opacity: 0.5;
+        }
+
+        /* ===== 预览模态框 ===== */
+        .preview-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 2000;
+            background: rgba(0, 0, 0, 0.50);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            opacity: 0;
+            transition: opacity 0.28s ease;
+        }
+
+        .preview-modal.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .preview-modal .preview-inner {
+            max-width: 88vw;
+            max-height: 88vh;
+            background: #ffffff;
+            border-radius: 28px;
+            padding: 28px 28px 22px;
+            box-shadow: 0 32px 72px rgba(0, 0, 0, 0.35);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transform: scale(0.94) translateY(12px);
+            transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.30s ease;
+            opacity: 0;
+        }
+
+        .preview-modal.active .preview-inner {
+            transform: scale(1) translateY(0);
+            opacity: 1;
+        }
+
+        .preview-modal .preview-inner img {
+            max-width: 72vw;
+            max-height: 68vh;
+            width: auto;
+            height: auto;
+            border-radius: 16px;
+            object-fit: contain;
+            display: block;
+            background: #f0f4fc;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+        }
+
+        .preview-modal .preview-footer {
+            margin-top: 16px;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .preview-modal .preview-footer .preview-name {
+            font-size: 15px;
+            font-weight: 500;
+            color: #1a2c4e;
+            flex: 1;
+            min-width: 100px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .preview-modal .preview-footer .preview-size {
+            font-size: 13px;
+            color: #6d7d9e;
+            flex-shrink: 0;
+        }
+
+        .preview-modal .preview-close {
+            position: absolute;
+            top: 14px;
+            right: 18px;
+            background: rgba(0, 0, 0, 0.06);
+            border: none;
+            font-size: 22px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: 0.15s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #1f2a44;
+            line-height: 1;
+        }
+
+        .preview-modal .preview-close:hover {
+            background: rgba(0, 0, 0, 0.14);
+            transform: rotate(90deg);
+        }
+
+        .preview-modal .preview-close:active {
+            transform: scale(0.92);
+        }
+
+        /* ===== 加载提示覆盖层 ===== */
+        #loadingOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 3000;
+            background: rgba(0, 0, 0, 0.45);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            transition: opacity 0.3s ease;
+        }
+
+        #loadingOverlay.active {
+            display: flex;
+        }
+
+        .loading-card {
+            background: #ffffff;
+            border-radius: 32px;
+            padding: 36px 44px 32px;
+            max-width: 380px;
+            width: 100%;
+            box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.25);
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            transform: scale(0.94);
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        #loadingOverlay.active .loading-card {
+            transform: scale(1);
+        }
+
+        .loading-spinner {
+            width: 44px;
+            height: 44px;
+            border: 4px solid #e9edf4;
+            border-top-color: #1a2c4e;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-text {
+            font-size: 17px;
+            font-weight: 500;
+            color: #0b1b33;
+            margin: 0;
+            line-height: 1.4;
+        }
+
+        .loading-sub {
+            font-size: 14px;
+            color: #6d7d9e;
+            margin: -6px 0 0;
+        }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 700px) {
+            .app-wrapper {
+                height: auto;
+                max-height: none;
+                padding: 0;
+            }
+
+            .layout-container.narrow .left-panel {
+                max-height: none;
+            }
+
+            .layout-container.narrow .right-panel {
+                max-height: none;
+                min-height: 280px;
+            }
+
+            .left-panel {
+                padding: 16px 14px 14px;
+                border-radius: 20px;
+            }
+
+            .right-panel {
+                padding: 16px 14px 14px;
+                border-radius: 20px;
+            }
+
+            .header h1 {
+                font-size: 20px;
+            }
+
+            .header .sub {
+                font-size: 12px;
+                padding-left: 10px;
+            }
+
+            .upload-area {
+                padding: 12px 12px;
+            }
+
+            .upload-icon {
+                font-size: 24px;
+            }
+
+            .upload-text {
+                font-size: 13px;
+            }
+
+            .image-item {
+                padding: 4px 6px 4px 4px;
+                gap: 4px;
+            }
+
+            .image-item .thumb {
+                width: 36px;
+                height: 36px;
+            }
+
+            .image-item .scale-wrap input[type="range"] {
+                width: 44px;
+            }
+
+            .image-item .drag-handle {
+                font-size: 16px;
+                padding: 2px 0px;
+            }
+
+            .options-row {
+                padding: 8px 10px;
+                gap: 6px 10px;
+            }
+
+            .options-row label {
+                font-size: 12px;
+            }
+
+            .options-row select,
+            .options-row input[type="number"] {
+                font-size: 12px;
+                padding: 3px 6px;
+                min-width: 60px;
+            }
+
+            .options-row input[type="number"] {
+                width: 64px;
+            }
+
+            .btn {
+                font-size: 12px;
+                padding: 6px 14px;
+            }
+
+            .btn-primary {
+                font-size: 14px;
+                padding: 8px 24px;
+                min-width: 140px;
+            }
+
+            .status-badge {
+                font-size: 12px;
+                padding: 2px 10px;
+            }
+
+            .download-btn {
+                font-size: 14px;
+                padding: 8px 24px;
+                min-width: 140px;
+            }
+
+            .preview-modal .preview-inner {
+                padding: 16px 12px 12px;
+                max-width: 94vw;
+                max-height: 92vh;
+            }
+
+            .preview-modal .preview-inner img {
+                max-width: 80vw;
+                max-height: 60vh;
+            }
+
+            .preview-modal .preview-close {
+                top: 8px;
+                right: 10px;
+                width: 32px;
+                height: 32px;
+                font-size: 16px;
+            }
+
+            .clear-row {
+                padding: 2px 0 6px 0;
+            }
+
+            .action-bar {
+                padding-top: 10px;
+            }
+
+            .download-wrap {
+                padding-top: 10px;
+            }
+
+            .loading-card {
+                padding: 28px 24px 24px;
+                max-width: 320px;
+            }
+
+            .loading-spinner {
+                width: 36px;
+                height: 36px;
+            }
+
+            .loading-text {
+                font-size: 15px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .left-panel {
+                padding: 12px 10px 10px;
+            }
+
+            .right-panel {
+                padding: 12px 10px 10px;
+            }
+
+            .image-item .scale-wrap input[type="range"] {
+                width: 36px;
+            }
+
+            .image-item .info {
+                font-size: 11px;
+                min-width: 40px;
+            }
+
+            .image-item .info .size {
+                font-size: 9px;
+            }
+
+            .options-row {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 4px;
+            }
+
+            .options-row label {
+                justify-content: space-between;
+            }
+        }
+
+        .layout-container.wide .left-panel {
+            padding: 22px 20px 18px;
+        }
+
+        .layout-container.wide .right-panel {
+            padding: 22px 20px 18px;
+        }
+
+        .no-select {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .left-panel,
+        .right-panel,
+        .layout-container {
+            transition: flex 0.3s ease, flex-direction 0.3s ease, padding 0.25s ease, border-radius 0.25s ease, max-height 0.3s ease, min-height 0.3s ease;
+        }
+
+        /* ===== 排列方向高亮 ===== */
+        .direction-toggle {
+            display: flex;
+            gap: 2px;
+            background: #eef2f7;
+            border-radius: 30px;
+            padding: 2px;
+            border: 1px solid #dce2ec;
+        }
+
+        .direction-toggle button {
+            border: none;
+            background: transparent;
+            padding: 4px 14px;
+            border-radius: 30px;
+            font-size: 12px;
+            font-weight: 500;
+            color: #4a5a78;
+            cursor: pointer;
+            transition: all 0.2s;
+            touch-action: manipulation;
+            line-height: 1.4;
+        }
+
+        .direction-toggle button.active {
+            background: #1a2c4e;
+            color: white;
+            box-shadow: 0 2px 8px rgba(26, 44, 78, 0.20);
+        }
+
+        .direction-toggle button:hover:not(.active) {
+            background: rgba(26, 44, 78, 0.08);
+        }
+
+        .options-row .dir-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: #1f2a44;
+            font-weight: 500;
+            flex-wrap: wrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-wrapper" id="appWrapper">
+        <!-- 布局容器 -->
+        <div class="layout-container wide" id="layoutContainer">
+
+            <!-- ====== 左面板 ====== -->
+            <div class="left-panel">
+                <div class="header">
+                    <h1>🧩 拼长图 · 高级版</h1>
+                    <div class="sub">每张图水平居中/独立缩放/拖拽手柄调整顺序/点击缩略图或文件名预览大图 · 输出格式选择 · 长图尺寸限制 · 自适应双布局 · 支持横向/纵向排列</div>
+                </div>
+
+                <div class="upload-area" id="uploadArea">
+                    <input type="file" id="fileInput" accept="image/*" multiple>
+                    <div class="upload-icon">🖼️</div>
+                    <div class="upload-text">点击或拖拽上传图片</div>
+                    <div class="upload-hint">JPG / PNG / WebP · 多选</div>
+                </div>
+
+                <!-- 图片列表 -->
+                <div class="preview-list" id="imageList"></div>
+
+                <div class="options-row">
+                    <!-- ★ 排列方向切换 -->
+                    <div class="dir-label">
+                        <span>排列</span>
+                        <div class="direction-toggle" id="directionToggle">
+                            <button type="button" data-dir="vertical" class="active">纵向</button>
+                            <button type="button" data-dir="horizontal">横向</button>
+                        </div>
+                    </div>
+
+                    <label>输出格式
+                        <select id="formatSelect">
+                            <option value="image/png">PNG</option>
+                            <option value="image/jpeg">JPEG</option>
+                            <option value="image/webp">WebP</option>
+                        </select>
+                    </label>
+                    <label>最大宽度
+                        <input type="number" id="maxWidthInput" placeholder="不限" min="1" step="1" value="">
+                        <span class="hint">px</span>
+                    </label>
+                    <label>最大高度
+                        <input type="number" id="maxHeightInput" placeholder="不限" min="1" step="1" value="">
+                        <span class="hint">px</span>
+                    </label>
+                </div>
+
+                <div class="clear-row">
+                    <button class="btn btn-outline" id="clearAllBtn" type="button">🗑️ 清空</button>
+                    <span class="status-badge" id="countBadge">0 张</span>
+                </div>
+
+                <div class="action-bar">
+                    <button class="btn btn-primary" id="mergeBtn" type="button">⬇ 生成长图</button>
+                </div>
+            </div>
+
+            <!-- ====== 右面板 ====== -->
+            <div class="right-panel">
+                <div class="right-scroll" id="rightScroll">
+                    <div class="result-area" id="resultArea">
+                        <div class="canvas-wrap">
+                            <canvas id="resultCanvas"></canvas>
+                        </div>
+                    </div>
+                    <div class="right-placeholder" id="rightPlaceholder">
+                        <div class="big-icon">🖼️</div>
+                        <div>上传图片后，点击「生成长图」</div>
+                        <div style="font-size:13px;color:#aabbd0;">预览区将显示合并结果</div>
+                    </div>
+                </div>
+
+                <div class="download-wrap">
+                    <button class="download-btn" id="downloadBtn" type="button" disabled>请先生成长图</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== 加载提示覆盖层 ===== -->
+    <div id="loadingOverlay">
+        <div class="loading-card">
+            <div class="loading-spinner"></div>
+            <div class="loading-text" id="loadingText">正在处理，请稍候…</div>
+            <div class="loading-sub" id="loadingSub">图片较大时可能需要几秒钟</div>
+        </div>
+    </div>
+
+    <!-- ===== 预览模态框 ===== -->
+    <div class="preview-modal" id="previewModal">
+        <div class="preview-inner">
+            <button class="preview-close" id="previewCloseBtn" type="button">✕</button>
+            <img id="previewImg" src="" alt="预览">
+            <div class="preview-footer">
+                <span class="preview-name" id="previewName">图片名称</span>
+                <span class="preview-size" id="previewSize">0×0</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // ============================================================
+            //  DOM 引用
+            // ============================================================
+            const fileInput = document.getElementById('fileInput');
+            const imageListEl = document.getElementById('imageList');
+            const countBadge = document.getElementById('countBadge');
+            const clearAllBtn = document.getElementById('clearAllBtn');
+            const mergeBtn = document.getElementById('mergeBtn');
+            const resultArea = document.getElementById('resultArea');
+            const resultCanvas = document.getElementById('resultCanvas');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const formatSelect = document.getElementById('formatSelect');
+            const maxWidthInput = document.getElementById('maxWidthInput');
+            const maxHeightInput = document.getElementById('maxHeightInput');
+            const rightPlaceholder = document.getElementById('rightPlaceholder');
+            const layoutContainer = document.getElementById('layoutContainer');
+
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            const loadingText = document.getElementById('loadingText');
+            const loadingSub = document.getElementById('loadingSub');
+
+            const previewModal = document.getElementById('previewModal');
+            const previewImg = document.getElementById('previewImg');
+            const previewName = document.getElementById('previewName');
+            const previewSize = document.getElementById('previewSize');
+            const previewCloseBtn = document.getElementById('previewCloseBtn');
+
+            // ★ 排列方向
+            const directionToggle = document.getElementById('directionToggle');
+            let currentDirection = 'vertical';
+
+            // ============================================================
+            //  状态
+            // ============================================================
+            let imageItems = [];
+            let idCounter = 0;
+            let isProcessing = false;
+
+            let dragState = {
+                draggedIndex: -1,
+                dragOverIndex: -1,
+                isDragging: false,
+                targetElement: null,
+                startX: 0,
+                startY: 0,
+                justDragged: false,
+            };
+
+            // ============================================================
+            //  辅助函数
+            // ============================================================
+            function formatFileSize(bytes) {
+                if (bytes < 1024) return bytes + ' B';
+                if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+                return (bytes / 1048576).toFixed(1) + ' MB';
+            }
+
+            // ★ 获取尺寸显示字符串（包含缩放后尺寸）
+            function getSizeDisplay(item) {
+                const scale = item.scale ?? 1.0;
+                let display = `${item.width}×${item.height}`;
+                if (scale !== 1.0) {
+                    const sw = Math.round(item.width * scale);
+                    const sh = Math.round(item.height * scale);
+                    display = `${item.width}×${item.height} → ${sw}×${sh} (${scale.toFixed(1)}x)`;
+                }
+                return display;
+            }
+
+            // ============================================================
+            //  加载提示控制
+            // ============================================================
+            function showLoading(text, sub) {
+                isProcessing = true;
+                loadingText.textContent = text || '正在处理，请稍候…';
+                loadingSub.textContent = sub || '图片较大时可能需要几秒钟';
+                loadingOverlay.classList.add('active');
+                mergeBtn.disabled = true;
+                downloadBtn.disabled = true;
+            }
+
+            function hideLoading() {
+                isProcessing = false;
+                loadingOverlay.classList.remove('active');
+                mergeBtn.disabled = (imageItems.length === 0);
+                updateDownloadButton();
+            }
+
+            // ============================================================
+            //  下载按钮状态更新
+            // ============================================================
+            function updateDownloadButton() {
+                const hasResult = resultArea.classList.contains('active') &&
+                    resultCanvas.width > 0 &&
+                    resultCanvas.height > 0;
+                downloadBtn.disabled = !hasResult;
+                downloadBtn.textContent = hasResult ? '📥 下载长图' : '请先生成长图';
+            }
+
+            function updateUI() {
+                countBadge.textContent = imageItems.length + ' 张';
+                if (!isProcessing) {
+                    mergeBtn.disabled = imageItems.length === 0;
+                }
+                if (imageItems.length === 0) {
+                    resultArea.classList.remove('active');
+                    rightPlaceholder.style.display = 'flex';
+                }
+                updateDownloadButton();
+                renderList();
+            }
+
+            // ============================================================
+            //  布局切换
+            // ============================================================
+            function updateLayout() {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const isWide = w > h;
+                if (isWide) {
+                    layoutContainer.classList.remove('narrow');
+                    layoutContainer.classList.add('wide');
+                } else {
+                    layoutContainer.classList.remove('wide');
+                    layoutContainer.classList.add('narrow');
+                }
+                requestAnimationFrame(function() {});
+            }
+
+            let resizeTimer = null;
+            window.addEventListener('resize', function() {
+                if (resizeTimer) cancelAnimationFrame(resizeTimer);
+                resizeTimer = requestAnimationFrame(updateLayout);
+            });
+            window.addEventListener('orientationchange', function() {
+                setTimeout(updateLayout, 300);
+            });
+
+            // ============================================================
+            //  渲染列表
+            // ============================================================
+            function renderList() {
+                if (imageItems.length === 0) {
+                    imageListEl.innerHTML = '<div class="empty-hint">暂无图片，请上传</div>';
+                    return;
+                }
+                let html = '';
+                for (let i = 0; i < imageItems.length; i++) {
+                    const item = imageItems[i];
+                    const scale = item.scale ?? 1.0;
+                    const sizeDisplay = getSizeDisplay(item);
+                    html += `
+                        <div class="image-item" data-index="${i}" data-id="${item.id}">
+                            <span class="drag-handle" data-id="${item.id}">⠿</span>
+                            <img class="thumb" src="${item.dataUrl}" alt="${item.file.name}" draggable="false" data-id="${item.id}">
+                            <div class="info" data-id="${item.id}">
+                                <span class="name">${item.file.name}</span>
+                                <span class="size">${formatFileSize(item.file.size)} · ${sizeDisplay}</span>
+                            </div>
+                            <div class="scale-wrap">
+                                <input type="range" min="0.2" max="3.0" step="0.1" value="${scale}" data-id="${item.id}" class="scale-slider">
+                                <span class="scale-val">${scale.toFixed(1)}</span>
+                            </div>
+                            <button class="remove-btn" data-id="${item.id}" type="button">✕</button>
+                        </div>
+                    `;
+                }
+                imageListEl.innerHTML = html;
+
+                imageListEl.querySelectorAll('.remove-btn').forEach(btn => {
+                    btn.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        const id = this.getAttribute('data-id');
+                        removeImageById(id);
+                    });
+                });
+
+                imageListEl.querySelectorAll('.scale-slider').forEach(slider => {
+                    slider.addEventListener('input', function(e) {
+                        const id = this.getAttribute('data-id');
+                        const val = parseFloat(this.value);
+                        const item = imageItems.find(it => it.id === id);
+                        if (item) {
+                            item.scale = val;
+                            // 更新缩放数值显示
+                            const wrap = this.closest('.scale-wrap');
+                            if (wrap) {
+                                const valSpan = wrap.querySelector('.scale-val');
+                                if (valSpan) valSpan.textContent = val.toFixed(1);
+                            }
+                            // ★ 更新尺寸信息
+                            const itemEl = this.closest('.image-item');
+                            if (itemEl) {
+                                const sizeEl = itemEl.querySelector('.size');
+                                if (sizeEl) {
+                                    const sizeDisplay = getSizeDisplay(item);
+                                    sizeEl.textContent = formatFileSize(item.file.size) + ' · ' + sizeDisplay;
+                                }
+                            }
+                        }
+                    });
+                });
+
+                imageListEl.querySelectorAll('.thumb').forEach(img => {
+                    img.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        if (dragState.justDragged) return;
+                        const id = this.getAttribute('data-id');
+                        const item = imageItems.find(it => it.id === id);
+                        if (item) openPreview(item);
+                    });
+                });
+                imageListEl.querySelectorAll('.info').forEach(info => {
+                    info.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        if (dragState.justDragged) return;
+                        const id = this.getAttribute('data-id');
+                        const item = imageItems.find(it => it.id === id);
+                        if (item) openPreview(item);
+                    });
+                });
+
+                imageListEl.querySelectorAll('.drag-handle').forEach(handle => {
+                    handle.removeEventListener('mousedown', onDragStart);
+                    handle.removeEventListener('touchstart', onDragStart);
+                    handle.addEventListener('mousedown', onDragStart);
+                    handle.addEventListener('touchstart', onDragStart, { passive: false });
+                });
+            }
+
+            // ============================================================
+            //  移除 / 清空
+            // ============================================================
+            function removeImageById(id) {
+                imageItems = imageItems.filter(item => item.id !== id);
+                if (imageItems.length === 0) {
+                    resultArea.classList.remove('active');
+                    rightPlaceholder.style.display = 'flex';
+                }
+                updateUI();
+                resetDragState();
+            }
+
+            function clearAll() {
+                if (isProcessing) {
+                    alert('正在处理中，请稍候…');
+                    return;
+                }
+                if (imageItems.length === 0) return;
+                imageItems = [];
+                resultArea.classList.remove('active');
+                rightPlaceholder.style.display = 'flex';
+                downloadBtn.disabled = true;
+                downloadBtn.textContent = '请先生成长图';
+                fileInput.value = '';
+                updateUI();
+                resetDragState();
+            }
+
+            // ============================================================
+            //  加载图片
+            // ============================================================
+            function loadImageFile(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const dataUrl = e.target.result;
+                        const img = new Image();
+                        img.onload = () => {
+                            resolve({
+                                id: String(idCounter++),
+                                file: file,
+                                dataUrl: dataUrl,
+                                width: img.naturalWidth,
+                                height: img.naturalHeight,
+                                scale: 1.0
+                            });
+                        };
+                        img.onerror = () => reject(new Error('图片解码失败'));
+                        img.src = dataUrl;
+                    };
+                    reader.onerror = () => reject(new Error('文件读取失败'));
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            async function handleFiles(files) {
+                if (isProcessing) {
+                    alert('正在处理中，请稍候…');
+                    return;
+                }
+                if (!files || files.length === 0) return;
+
+                const validFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
+                if (validFiles.length === 0) {
+                    alert('请上传图片文件');
+                    return;
+                }
+
+                showLoading('正在加载图片…', '共 ' + validFiles.length + ' 张，请稍候');
+
+                try {
+                    const loaded = await Promise.all(validFiles.map(f => loadImageFile(f)));
+                    imageItems.push(...loaded);
+                    resultArea.classList.remove('active');
+                    rightPlaceholder.style.display = 'flex';
+                    updateUI();
+                    resetDragState();
+                } catch (err) {
+                    alert('加载失败: ' + err.message);
+                } finally {
+                    hideLoading();
+                    fileInput.value = '';
+                }
+            }
+
+            // ============================================================
+            //  预览模态框
+            // ============================================================
+            function openPreview(item) {
+                previewImg.src = item.dataUrl;
+                previewName.textContent = item.file.name;
+                previewSize.textContent = item.width + ' × ' + item.height;
+                previewModal.classList.add('active');
+                document.body.style.overflow = 'hidden';
+            }
+
+            function closePreview() {
+                previewModal.classList.remove('active');
+                document.body.style.overflow = '';
+                setTimeout(() => {
+                    if (!previewModal.classList.contains('active')) {
+                        previewImg.src = '';
+                    }
+                }, 400);
+            }
+
+            // ============================================================
+            //  拼图核心（支持纵向 + 横向）
+            // ============================================================
+            async function mergeImages() {
+                if (isProcessing) {
+                    alert('正在处理中，请稍候…');
+                    return;
+                }
+                if (imageItems.length === 0) {
+                    alert('请先添加图片');
+                    return;
+                }
+
+                showLoading('正在生成长图…', '图片较大时可能需要几秒钟，请勿关闭页面');
+
+                try {
+                    const items = imageItems.map(item => {
+                        const s = item.scale ?? 1.0;
+                        return {
+                            ...item,
+                            scale: s,
+                            scaledWidth: item.width * s,
+                            scaledHeight: item.height * s
+                        };
+                    });
+
+                    let maxW = parseInt(maxWidthInput.value);
+                    let maxH = parseInt(maxHeightInput.value);
+                    if (isNaN(maxW) || maxW <= 0) maxW = Infinity;
+                    if (isNaN(maxH) || maxH <= 0) maxH = Infinity;
+
+                    const direction = currentDirection;
+
+                    // ------------------------------------------------------------
+                    // 纵向排列
+                    // ------------------------------------------------------------
+                    if (direction === 'vertical') {
+                        let maxWidth = 0;
+                        let totalHeight = 0;
+                        for (const it of items) {
+                            if (it.scaledWidth > maxWidth) maxWidth = it.scaledWidth;
+                            totalHeight += it.scaledHeight;
+                        }
+                        if (maxWidth === 0) throw new Error('图片宽度异常');
+
+                        let scaleFactor = 1.0;
+                        if (maxW !== Infinity || maxH !== Infinity) {
+                            let ratio = 1.0;
+                            if (maxW !== Infinity) ratio = Math.min(ratio, maxW / maxWidth);
+                            if (maxH !== Infinity) ratio = Math.min(ratio, maxH / totalHeight);
+                            if (ratio < 1) scaleFactor = ratio;
+                        }
+
+                        const drawInfos = items.map(it => {
+                            return {
+                                drawW: Math.round(it.scaledWidth * scaleFactor),
+                                drawH: Math.round(it.scaledHeight * scaleFactor)
+                            };
+                        });
+
+                        const finalWidth = Math.max(...drawInfos.map(d => d.drawW));
+                        const finalHeight = drawInfos.reduce((sum, d) => sum + d.drawH, 0);
+
+                        if (finalWidth === 0 || finalHeight === 0) throw new Error('画布尺寸为零，请检查图片');
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = finalWidth;
+                        canvas.height = finalHeight;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, finalWidth, finalHeight);
+
+                        const loadedImages = await Promise.all(items.map((item) => {
+                            return new Promise((resolve) => {
+                                const img = new Image();
+                                img.onload = () => resolve(img);
+                                img.onerror = () => resolve(null);
+                                img.src = item.dataUrl;
+                            });
+                        }));
+
+                        let yPos = 0;
+                        for (let i = 0; i < items.length; i++) {
+                            const img = loadedImages[i];
+                            if (!img) continue;
+                            const { drawW, drawH } = drawInfos[i];
+                            const xOffset = (finalWidth - drawW) / 2;
+                            ctx.drawImage(img, xOffset, yPos, drawW, drawH);
+                            yPos += drawH;
+                        }
+
+                        resultCanvas.width = finalWidth;
+                        resultCanvas.height = finalHeight;
+                        const ctxResult = resultCanvas.getContext('2d');
+                        ctxResult.drawImage(canvas, 0, 0);
+                        canvas.width = 0;
+                        canvas.height = 0;
+                    }
+
+                    // ------------------------------------------------------------
+                    // 横向排列
+                    // ------------------------------------------------------------
+                    else {
+                        let maxSh = 0;
+                        for (const it of items) {
+                            if (it.scaledHeight > maxSh) maxSh = it.scaledHeight;
+                        }
+                        if (maxSh === 0) throw new Error('图片高度异常');
+
+                        let H = maxSh;
+                        if (maxH !== Infinity && maxH < H) {
+                            H = maxH;
+                        }
+
+                        const widths = items.map(it => {
+                            const sh = it.scaledHeight > 0 ? it.scaledHeight : 1;
+                            return it.scaledWidth * (H / sh);
+                        });
+                        let totalW = widths.reduce((a, b) => a + b, 0);
+
+                        let scaleFactor = 1.0;
+                        if (maxW !== Infinity && totalW > maxW) {
+                            scaleFactor = maxW / totalW;
+                            totalW = maxW;
+                            H = H * scaleFactor;
+                        }
+
+                        const drawInfos = items.map((it, idx) => {
+                            const drawW = Math.round(widths[idx] * scaleFactor);
+                            const drawH = Math.round(H);
+                            return { drawW, drawH };
+                        });
+
+                        const finalWidth = drawInfos.reduce((sum, d) => sum + d.drawW, 0);
+                        const finalHeight = Math.max(...drawInfos.map(d => d.drawH));
+
+                        if (finalWidth === 0 || finalHeight === 0) throw new Error('画布尺寸为零，请检查图片');
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = finalWidth;
+                        canvas.height = finalHeight;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, finalWidth, finalHeight);
+
+                        const loadedImages = await Promise.all(items.map((item) => {
+                            return new Promise((resolve) => {
+                                const img = new Image();
+                                img.onload = () => resolve(img);
+                                img.onerror = () => resolve(null);
+                                img.src = item.dataUrl;
+                            });
+                        }));
+
+                        let xPos = 0;
+                        for (let i = 0; i < items.length; i++) {
+                            const img = loadedImages[i];
+                            if (!img) continue;
+                            const { drawW, drawH } = drawInfos[i];
+                            const yOffset = (finalHeight - drawH) / 2;
+                            ctx.drawImage(img, xPos, yOffset, drawW, drawH);
+                            xPos += drawW;
+                        }
+
+                        resultCanvas.width = finalWidth;
+                        resultCanvas.height = finalHeight;
+                        const ctxResult = resultCanvas.getContext('2d');
+                        ctxResult.drawImage(canvas, 0, 0);
+                        canvas.width = 0;
+                        canvas.height = 0;
+                    }
+
+                    resultArea.classList.add('active');
+                    rightPlaceholder.style.display = 'none';
+                    updateDownloadButton();
+                    const rightScroll = document.getElementById('rightScroll');
+                    if (rightScroll) rightScroll.scrollTop = 0;
+
+                } catch (err) {
+                    alert('拼图渲染出错: ' + err.message);
+                } finally {
+                    hideLoading();
+                }
+            }
+
+            // ============================================================
+            //  下载（含 Firefox WebP 尺寸限制 15000px）
+            // ============================================================
+            function downloadMergedImage() {
+                if (isProcessing) {
+                    alert('正在处理中，请稍候…');
+                    return;
+                }
+                if (resultCanvas.width === 0 || resultCanvas.height === 0) {
+                    alert('请先生成长图');
+                    return;
+                }
+
+                showLoading('正在准备下载…', '使用 Blob 流式生成，内存友好');
+
+                try {
+                    const mimeType = formatSelect.value;
+                    const ext = mimeType.split('/')[1];
+                    const now = new Date();
+                    const dateStr = now.toISOString().slice(0, 10);
+                    const h = String(now.getHours()).padStart(2, '0');
+                    const min = String(now.getMinutes()).padStart(2, '0');
+                    const sec = String(now.getSeconds()).padStart(2, '0');
+                    const ms = String(now.getMilliseconds()).padStart(3, '0');
+                    const filename = '长图_' + dateStr + '_' + h + '-' + min + '-' + sec + '-' + ms + '.' + ext;
+
+                    // ★★★ WebP 尺寸自动限制（Firefox 最大 15000px） ★★★
+                    let canvasToUse = resultCanvas;
+                    const isWebP = mimeType === 'image/webp';
+                    const MAX_WEBP_SIZE = 15000;
+
+                    if (isWebP) {
+                        const w = resultCanvas.width;
+                        const h = resultCanvas.height;
+                        if (w > MAX_WEBP_SIZE || h > MAX_WEBP_SIZE) {
+                            const scale = Math.min(MAX_WEBP_SIZE / w, MAX_WEBP_SIZE / h);
+                            const newW = Math.round(w * scale);
+                            const newH = Math.round(h * scale);
+                            console.log(
+                                `[WebP] 尺寸自动缩放: ${w}×${h} → ${newW}×${newH} (最大 ${MAX_WEBP_SIZE}px，兼容 Firefox)`
+                            );
+                            const tempCanvas = document.createElement('canvas');
+                            tempCanvas.width = newW;
+                            tempCanvas.height = newH;
+                            const ctx = tempCanvas.getContext('2d');
+                            ctx.drawImage(resultCanvas, 0, 0, newW, newH);
+                            canvasToUse = tempCanvas;
+                            if (!window._webpSizeWarned) {
+                                window._webpSizeWarned = true;
+                                setTimeout(() => {
+                                    alert(
+                                        '⚠️ 图片尺寸较大，WebP 格式已自动缩放至 ' + newW + '×' + newH +
+                                        '（最大 15000px）\n以保证 Firefox 等浏览器正常输出。'
+                                    );
+                                }, 100);
+                            }
+                        }
+                    }
+
+                    canvasToUse.toBlob(function(blob) {
+                        if (!blob) {
+                            hideLoading();
+                            alert('生成图片数据失败，请重试');
+                            return;
+                        }
+                        try {
+                            const url = URL.createObjectURL(blob);
+                            const link = document.createElement('a');
+                            link.download = filename;
+                            link.href = url;
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                            setTimeout(() => {
+                                URL.revokeObjectURL(url);
+                            }, 200);
+                            hideLoading();
+                        } catch (err) {
+                            hideLoading();
+                            alert('下载失败: ' + err.message);
+                        }
+                    }, mimeType, 0.92);
+
+                } catch (err) {
+                    hideLoading();
+                    alert('下载失败: ' + err.message);
+                }
+            }
+
+            // ============================================================
+            //  拖拽逻辑
+            // ============================================================
+            function resetDragState() {
+                dragState.isDragging = false;
+                dragState.draggedIndex = -1;
+                dragState.dragOverIndex = -1;
+                dragState.justDragged = false;
+                if (dragState.targetElement) {
+                    dragState.targetElement.classList.remove('dragging');
+                    dragState.targetElement = null;
+                }
+                document.querySelectorAll('.image-item.drag-over').forEach(el => el.classList.remove('drag-over'));
+            }
+
+            function getItemIndex(el) {
+                const idx = el.getAttribute('data-index');
+                return idx !== null ? parseInt(idx, 10) : -1;
+            }
+
+            function onDragStart(e) {
+                if (isProcessing) return;
+                const handle = e.currentTarget;
+                const itemEl = handle.closest('.image-item');
+                if (!itemEl) return;
+                const index = getItemIndex(itemEl);
+                if (index === -1) return;
+
+                e.preventDefault();
+                const isTouch = e.type === 'touchstart';
+                const clientX = isTouch ? e.touches[0].clientX : e.clientX;
+                const clientY = isTouch ? e.touches[0].clientY : e.clientY;
+
+                dragState.draggedIndex = index;
+                dragState.targetElement = itemEl;
+                dragState.isDragging = true;
+                dragState.justDragged = false;
+                dragState.startX = clientX;
+                dragState.startY = clientY;
+
+                itemEl.classList.add('dragging');
+
+                if (isTouch) {
+                    document.addEventListener('touchmove', onDragMove, { passive: false });
+                    document.addEventListener('touchend', onDragEnd, { passive: false });
+                    document.addEventListener('touchcancel', onDragEnd, { passive: false });
+                } else {
+                    document.addEventListener('mousemove', onDragMove);
+                    document.addEventListener('mouseup', onDragEnd);
+                }
+            }
+
+            function onDragMove(e) {
+                if (!dragState.isDragging) return;
+                e.preventDefault();
+                const isTouch = e.type === 'touchmove';
+                const clientX = isTouch ? e.touches[0].clientX : e.clientX;
+                const clientY = isTouch ? e.touches[0].clientY : e.clientY;
+
+                const dx = clientX - dragState.startX;
+                const dy = clientY - dragState.startY;
+                if (Math.sqrt(dx * dx + dy * dy) < 5) return;
+                dragState.justDragged = true;
+
+                const elements = document.elementsFromPoint(clientX, clientY);
+                let targetItem = null;
+                for (let el of elements) {
+                    if (el.classList && el.classList.contains('image-item') && el !== dragState.targetElement) {
+                        targetItem = el;
+                        break;
+                    }
+                }
+
+                document.querySelectorAll('.image-item.drag-over').forEach(el => el.classList.remove('drag-over'));
+                if (targetItem) {
+                    const overIndex = getItemIndex(targetItem);
+                    if (overIndex !== -1 && overIndex !== dragState.draggedIndex) {
+                        dragState.dragOverIndex = overIndex;
+                        targetItem.classList.add('drag-over');
+                    } else {
+                        dragState.dragOverIndex = -1;
+                    }
+                } else {
+                    dragState.dragOverIndex = -1;
+                }
+            }
+
+            function onDragEnd(e) {
+                if (!dragState.isDragging) {
+                    cleanupDragEvents();
+                    return;
+                }
+                const fromIndex = dragState.draggedIndex;
+                const toIndex = dragState.dragOverIndex;
+
+                if (dragState.targetElement) {
+                    dragState.targetElement.classList.remove('dragging');
+                }
+                document.querySelectorAll('.image-item.drag-over').forEach(el => el.classList.remove('drag-over'));
+
+                if (toIndex !== -1 && fromIndex !== -1 && fromIndex !== toIndex && toIndex < imageItems.length && dragState
+                    .justDragged) {
+                    const [removed] = imageItems.splice(fromIndex, 1);
+                    imageItems.splice(toIndex, 0, removed);
+                    resultArea.classList.remove('active');
+                    rightPlaceholder.style.display = 'flex';
+                    updateUI();
+                    resetDragState();
+                } else {
+                    resetDragState();
+                }
+                cleanupDragEvents();
+            }
+
+            function cleanupDragEvents() {
+                document.removeEventListener('mousemove', onDragMove);
+                document.removeEventListener('mouseup', onDragEnd);
+                document.removeEventListener('touchmove', onDragMove);
+                document.removeEventListener('touchend', onDragEnd);
+                document.removeEventListener('touchcancel', onDragEnd);
+            }
+
+            // ============================================================
+            //  排列方向切换
+            // ============================================================
+            function setDirection(dir) {
+                currentDirection = dir;
+                const btns = directionToggle.querySelectorAll('button');
+                btns.forEach(btn => {
+                    btn.classList.toggle('active', btn.getAttribute('data-dir') === dir);
+                });
+                resultArea.classList.remove('active');
+                rightPlaceholder.style.display = 'flex';
+                updateDownloadButton();
+            }
+
+            directionToggle.addEventListener('click', function(e) {
+                const btn = e.target.closest('button');
+                if (!btn) return;
+                const dir = btn.getAttribute('data-dir');
+                if (dir && dir !== currentDirection) {
+                    setDirection(dir);
+                }
+            });
+
+            // ============================================================
+            //  绑定 UI 事件
+            // ============================================================
+            fileInput.addEventListener('change', function(e) {
+                handleFiles(this.files);
+            });
+
+            const uploadArea = document.getElementById('uploadArea');
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.style.borderColor = '#3b7cff';
+                uploadArea.style.background = '#eaf1fe';
+            });
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.style.borderColor = '#cbd5e1';
+                uploadArea.style.background = '#f8faff';
+            });
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.style.borderColor = '#cbd5e1';
+                uploadArea.style.background = '#f8faff';
+                if (e.dataTransfer.files) {
+                    handleFiles(e.dataTransfer.files);
+                }
+            });
+
+            clearAllBtn.addEventListener('click', clearAll);
+            mergeBtn.addEventListener('click', mergeImages);
+            downloadBtn.addEventListener('click', downloadMergedImage);
+
+            previewCloseBtn.addEventListener('click', closePreview);
+            previewModal.addEventListener('click', function(e) {
+                if (e.target === this) closePreview();
+            });
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') closePreview();
+            });
+
+            // ============================================================
+            //  初始化
+            // ============================================================
+            function init() {
+                updateLayout();
+                resultArea.classList.remove('active');
+                rightPlaceholder.style.display = 'flex';
+                downloadBtn.disabled = true;
+                downloadBtn.textContent = '请先生成长图';
+                setDirection('vertical');
+                updateUI();
+                resetDragState();
+                setTimeout(updateLayout, 100);
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', init);
+            } else {
+                init();
+            }
+
+            window.addEventListener('resize', function() {
+                if (imageItems.length === 0) {
+                    rightPlaceholder.style.display = 'flex';
+                }
+            });
+
+        })();
+    </script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>

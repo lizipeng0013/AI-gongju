@@ -1,0 +1,3535 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Markdown 转 HTML 工具（支持多主题 + 流程图 + 代码高亮 + 数学公式）</title>
+    <!-- v2.7.5 版本更新：增加“长图导出设置”面板，支持设置导出长图的宽度-->
+    <!-- 引入 Mermaid 图表库 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <!-- 引入 html2canvas 用于导出PNG -->
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <!-- 引入 highlight.js 代码高亮 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+    <!-- 引入 KaTeX 数学公式渲染 -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+	<!-- KaTeX 字体预加载 -->
+	<link rel="preload" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/fonts/KaTeX_Main-Regular.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/fonts/KaTeX_Math-Italic.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/fonts/KaTeX_AMS-Regular.woff2" as="font" type="font/woff2" crossorigin>
+	<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+		onload="renderMathInElement(document.body);"></script>
+    <!-- 引入 jsPDF 用于导出PDF -->
+    <script src="https://unpkg.com/jspdf@latest/dist/jspdf.umd.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f7fa;
+            color: #333;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .container {
+            display: flex;
+            height: 100vh;
+            padding: 10px;
+            gap: 10px;
+        }
+        
+        .left-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+            overflow-y: auto;
+            min-width: 400px;
+        }
+        
+        .right-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+            overflow-y: auto;
+            min-width: 400px;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #007bff;
+            margin: 0 0 15px 0;
+            font-size: 1.5em;
+        }
+        
+        .panel-header {
+            font-size: 1.2em;
+            color: #007bff;
+            margin: 0 0 10px 0;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #007bff20;
+        }
+        
+        /* 主题选择样式 */
+        .theme-selector {
+            margin: 10px 0;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        .theme-option {
+            padding: 6px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+            font-size: 0.9em;
+        }
+        
+        .theme-option.selected {
+            border-color: #007bff;
+        }
+        
+        /* 标题控制区域 */
+        .title-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 10px 0;
+            flex-wrap: wrap;
+        }
+        
+        .title-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .title-checkbox input {
+            margin: 0;
+        }
+        
+        #htmlTitle {
+            flex: 1;
+            min-width: 200px;
+            padding: 8px 12px;
+            font-size: 14px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background-color: #fafafa;
+        }
+        
+        #htmlTitle:focus {
+            border-color: #007bff;
+            outline: none;
+        }
+        
+        /* 文件拖放区域样式 */
+        .file-drop-area {
+            margin: 10px 0;
+            border: 2px dashed #007bff;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            background-color: #f8fbff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        
+        .file-drop-area:hover {
+            background-color: #e8f4ff;
+            border-color: #0056b3;
+        }
+        
+        .file-drop-area.dragover {
+            background-color: #d1e8ff;
+            border-color: #004085;
+            transform: scale(1.01);
+        }
+        
+        .file-drop-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .file-drop-icon {
+            font-size: 2.5em;
+            color: #007bff;
+        }
+        
+        .file-drop-text {
+            font-size: 0.95em;
+            color: #555;
+        }
+        
+        .file-drop-hint {
+            font-size: 0.85em;
+            color: #888;
+            margin-top: 5px;
+        }
+        
+        .file-input {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+        
+        .file-info {
+            display: none;
+            background-color: #e9f4ff;
+            border: 1px solid #b3d7ff;
+            border-radius: 5px;
+            padding: 10px;
+            margin: 10px 0;
+            font-size: 0.9em;
+            color: #0056b3;
+        }
+        
+        .file-info.active {
+            display: block;
+        }
+        
+        .file-name {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .file-size {
+            font-size: 0.85em;
+            color: #666;
+        }
+        
+        /* 示例区域样式 */
+        .examples {
+            margin: 10px 0;
+            border: 1px dashed #007bff;
+            border-radius: 5px;
+            padding: 12px;
+            background-color: #f0f8ff;
+        }
+        
+        .examples h3 {
+            margin: 0 0 8px 0;
+            color: #007bff;
+            font-size: 1em;
+        }
+        
+        .example-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        
+        .example-btn {
+            padding: 5px 10px;
+            background-color: #e9f4ff;
+            border: 1px solid #007bff;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85em;
+            color: #0056b3;
+            transition: all 0.2s ease;
+        }
+        
+        .example-btn:hover {
+            background-color: #d1e8ff;
+        }
+        
+        /* 提示信息样式 */
+        .hint {
+            background-color: #f8f9fa;
+            border-left: 4px solid #007bff;
+            padding: 8px 12px;
+            margin: 10px 0;
+            font-size: 0.85em;
+            color: #666;
+            border-radius: 0 4px 4px 0;
+        }
+        
+        .hint ul {
+            margin: 5px 0;
+            padding-left: 20px;
+        }
+        
+        .hint code {
+            background-color: #e9ecef;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.9em;
+        }
+        
+        /* 文本区域样式 */
+        .textarea-container {
+            margin: 10px 0;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .textarea-container .label {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        
+        textarea {
+            width: 100%;
+            flex: 1;
+            min-height: 150px;
+            padding: 10px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 14px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background-color: #fafafa;
+            resize: vertical;
+        }
+        
+        textarea:focus {
+            border-color: #007bff;
+            outline: none;
+        }
+        
+        /* 按钮区域 */
+        .buttons {
+            display: flex;
+            gap: 8px;
+            margin: 10px 0;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 8px 16px;
+            font-size: 0.9em;
+            border: none;
+            border-radius: 5px;
+            background-color: #007bff;
+            color: white;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            flex: 1;
+            min-width: 120px;
+        }
+        
+        button:hover {
+            background-color: #0056b3;
+        }
+        
+        button:active {
+            background-color: #004080;
+        }
+        
+        .btn-danger {
+            background-color: #dc3545;
+        }
+        
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+        
+        .btn-secondary {
+            background-color: #6c757d;
+        }
+        
+        .btn-secondary:hover {
+            background-color: #5a6268;
+        }
+        
+		.btn-success {
+			background-color: #28a745;
+		}
+		.btn-success:hover {
+			background-color: #218838;
+		}
+		.btn-success:active {
+			background-color: #1e7e34;
+		}
+		
+		/* PDF导出选项样式 */
+        .pdf-options {
+            display: none;
+            background-color: #f8f9fa;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            margin-top: 10px;
+        }
+        
+        .pdf-options label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #333;
+        }
+        
+        .pdf-options select, .pdf-options input {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        
+        .pdf-options-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        
+        .pdf-options-buttons button {
+            padding: 8px 15px;
+            font-size: 14px;
+        }
+        
+        /* 预览区域样式 */
+        .preview-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            margin-top: 10px;
+        }
+        
+        .preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .preview-header h2 {
+            margin: 0;
+            color: #007bff;
+            font-size: 1.2em;
+        }
+        
+        .preview-actions {
+            display: flex;
+            gap: 5px;
+        }
+        
+        .preview-btn {
+            padding: 4px 8px;
+            font-size: 0.8em;
+            background-color: #e9ecef;
+            border: 1px solid #dee2e6;
+            border-radius: 3px;
+            cursor: pointer;
+            color: #495057;
+        }
+        
+        .preview-btn:hover {
+            background-color: #dee2e6;
+        }
+        
+        #htmlPreview {
+            flex: 1;
+            width: 100%;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background-color: #fff;
+        }
+        
+        /* 模态框样式 - 用于放大显示图表 */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+            overflow: auto;
+            animation: fadeIn 0.3s;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .modal-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 1001;
+            box-sizing: border-box;
+        }
+
+        .modal-header-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .modal-title {
+            color: #fff;
+            font-size: 18px;
+            font-weight: 500;
+            background-color: rgba(0, 0, 0, 0.7);
+            padding: 5px 15px;
+            border-radius: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .zoom-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: white;
+            flex-wrap: wrap;
+        }
+        
+        .zoom-control label {
+            font-size: 14px;
+        }
+        
+        .zoom-control input[type="range"] {
+            width: 120px;
+            height: 4px;
+            -webkit-appearance: none;
+            background: #555;
+            border-radius: 2px;
+            outline: none;
+        }
+        
+        .zoom-control input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #007bff;
+            cursor: pointer;
+        }
+        
+        .zoom-value {
+            min-width: 40px;
+            font-size: 14px;
+            text-align: center;
+        }
+        
+        .modal-header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .modal-close {
+            color: #fff;
+            font-size: 30px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.3s;
+            line-height: 1;
+            padding: 0 5px;
+            flex-shrink: 0;
+        }
+
+        .modal-close:hover {
+            color: #007bff;
+        }
+
+        .modal-content-container {
+            margin-top: 70px;
+            height: calc(100% - 70px);
+            width: 100%;
+            overflow: auto;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .modal-chart-container {
+            background-color: white;
+            border-radius: 8px;
+            position: relative;
+            transform-origin: center center;
+            transition: transform 0.3s ease;
+            min-width: 100px;
+            min-height: 100px;
+            display: inline-block;
+        }
+        
+        .modal-btn {
+            padding: 8px 16px;
+            background-color: rgba(0, 123, 255, 0.9);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .modal-btn:hover {
+            background-color: #0056b3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+        
+        .modal-btn svg {
+            width: 16px;
+            height: 16px;
+        }
+        
+        /* 下载链接样式 */
+        .download-link {
+            display: none;
+        }
+        
+        /* 加载指示器 */
+        .loading {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            color: white;
+        }
+        
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #007bff;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin-bottom: 15px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* 预览iframe内样式 */
+        .mermaid {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: auto;
+            text-align: center;
+            position: relative;
+        }
+        
+        /* Mermaid图表操作按钮样式 */
+        .mermaid-actions {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            display: flex;
+            gap: 5px;
+            z-index: 10;
+        }
+        
+        .mermaid-btn {
+            padding: 4px 8px;
+            font-size: 12px;
+            background-color: rgba(0, 123, 255, 0.8);
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .mermaid-btn:hover {
+            background-color: #0056b3;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        
+        .mermaid-btn svg {
+            width: 14px;
+            height: 14px;
+            vertical-align: middle;
+            margin-right: 3px;
+        }
+        
+        /* KaTeX数学公式样式 */
+        .katex {
+            font-size: 1.1em;
+        }
+        
+        .katex-display {
+            overflow: auto hidden;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            margin: 15px 0;
+            text-align: center;
+        }
+        
+        /* 代码高亮样式 */
+        .hljs {
+            border-radius: 5px;
+            padding: 15px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        
+        /* 代码块容器 */
+        .code-block-container {
+            position: relative;
+            margin: 15px 0;
+            border-radius: 5px;
+            overflow: hidden;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 15px;
+            background-color: #f1f1f1;
+            border-bottom: 1px solid #ddd;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 13px;
+        }
+        
+        .language-label {
+            color: #666;
+            font-weight: 500;
+        }
+        
+        .copy-code-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            padding: 4px 12px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        
+        .copy-code-btn:hover {
+            background: #0056b3;
+        }
+        
+        .copy-code-btn.copied {
+            background: #28a745;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 900px) {
+            .container {
+                flex-direction: column;
+                height: auto;
+                overflow-y: auto;
+            }
+            
+            .left-panel, .right-panel {
+                min-width: 100%;
+            }
+            
+            .right-panel {
+                margin-top: 10px;
+            }
+        }
+        
+        @media (max-width: 600px) {
+            .buttons {
+                flex-direction: column;
+            }
+            
+            button {
+                width: 100%;
+            }
+            
+            .title-control {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            #htmlTitle {
+                width: 100%;
+            }
+            
+            .file-drop-area {
+                padding: 15px;
+            }
+            
+            .file-drop-icon {
+                font-size: 2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 左侧面板：输入和控制 -->
+        <div class="left-panel">
+            <h1>Markdown 转 HTML 工具 v2.7.5</h1>
+            
+            <!-- 主题选择区域 -->
+            <div class="panel-header">主题设置</div>
+            <div class="theme-selector">
+                <div class="theme-option selected" data-theme="light" style="background: #f9f9f9; color: #333" onclick="selectTheme('light', this)">浅色</div>
+                <div class="theme-option" data-theme="dark" style="background: #2d2d2d; color: #fff" onclick="selectTheme('dark', this)">深色</div>
+                <div class="theme-option" data-theme="blue" style="background: #e3f2fd; color: #1976d2" onclick="selectTheme('blue', this)">蓝色</div>
+                <div class="theme-option" data-theme="green" style="background: #e8f5e9; color: #2e7d32" onclick="selectTheme('green', this)">绿色</div>
+            </div>
+            
+            <!-- 标题控制区域 -->
+            <div class="panel-header">标题设置</div>
+            <div class="title-control">
+                <div class="title-checkbox">
+                    <input type="checkbox" id="includeTitle" checked>
+                    <label for="includeTitle">插入标题到输出页面</label>
+                </div>
+                <input type="text" id="htmlTitle" placeholder="输入HTML标题，留空使用默认标题">
+            </div>
+            
+            <!-- 文件拖放区域 -->
+            <div class="panel-header">文件输入</div>
+            <div class="file-drop-area" id="fileDropArea">
+                <div class="file-drop-content">
+                    <div class="file-drop-icon">📄</div>
+                    <div class="file-drop-text">拖放 Markdown 文件到此处</div>
+                    <div class="file-drop-hint">或点击选择文件 (.md, .markdown, .txt)</div>
+                    <input type="file" class="file-input" id="fileInput" accept=".md,.markdown,.txt,text/markdown,text/plain">
+                </div>
+            </div>
+            <div class="file-info" id="fileInfo">
+                <div class="file-name" id="fileName"></div>
+                <div class="file-size" id="fileSize"></div>
+            </div>
+            
+            <!-- 示例区域 -->
+            <div class="panel-header">快速示例</div>
+            <div class="examples">
+                <div class="example-buttons">
+                    <button class="example-btn" onclick="insertExample('basic')">基础Markdown</button>
+                    <button class="example-btn" onclick="insertExample('table')">表格</button>
+                    <button class="example-btn" onclick="insertExample('flowchart')">流程图</button>
+                    <button class="example-btn" onclick="insertExample('complex-flowchart')">复杂流程图</button>
+                    <button class="example-btn" onclick="insertExample('gantt')">甘特图</button>
+                    <button class="example-btn" onclick="insertExample('class-diagram')">类图</button>
+                    <button class="example-btn" onclick="insertExample('code-highlight')">代码高亮</button>
+                    <button class="example-btn" onclick="insertExample('math-formula')">数学公式</button>
+                </div>
+            </div>
+            
+            <!-- Markdown 输入区域 -->
+            <div class="panel-header">Markdown 输入</div>
+			<div class="hint">
+				<strong>支持功能：</strong>
+				<ul style="margin: 5px 0; padding-left: 20px;">
+					<li><strong>Mermaid图表</strong>：在代码块中使用 <code>```mermaid</code> 包裹</li>
+					<li><strong>代码高亮</strong>：在代码块中指定语言，如 <code>```javascript</code>、<code>```python</code></li>
+					<li><strong>数学公式</strong>：
+						<ul style="margin: 5px 0; padding-left: 15px;">
+							<li>支持行内公式 <code>$E = mc^2$</code> 和行间公式 <code>$$f(x) = \int_{-\infty}^{\infty} \hat{f}(\xi) e^{2\pi i \xi x} d\xi$$</code></li>
+							<li>兼容传统 LaTeX 格式行内公式 <code>\(0.999\ldots\) </code>和行间公式 <code>\[S = \frac{a}{1-r} = \frac{0.9}{0.9} = 1\]</code></li>
+						</ul>
+					</li>
+					<li><strong>PDF导出</strong>：支持文字版PDF（可复制）和图片版PDF（保留格式）</li>
+					<li><strong>文件拖放</strong>：支持拖放 .md、.markdown、.txt 文件</li>
+				</ul>
+			</div>
+            <div class="textarea-container">
+                <div class="label">在此输入 Markdown 代码：</div>
+                <textarea id="markdownInput" placeholder="在此输入Markdown代码..."></textarea>
+            </div>
+            
+			<!-- 长图导出选项 -->
+			<div id="longImageOptions" class="pdf-options" style="display: none;">
+				<label>长图导出模式：</label>
+				<select id="longImageMode">
+					<option value="viewport">当前预览窗口宽度</option>
+					<option value="custom">自定义宽度（像素）</option>
+				</select>
+				<div id="customWidthGroup" style="margin-top: <div id="customWidthGroup" style="margin-top: 10px; display: none;">
+				<label>预览内容宽度（px）：</label>
+				<input type="number" id="customWidth" value="1200" min="200" max="4000" step="10">
+				<div class="hint" style="font-size: 12px; margin-top: 5px;">
+					⚠ 设置预览内容区的宽度（例如 1200px），图片将按此宽度渲染后生成长图。<br>
+					不会影响原始预览布局，截图后自动恢复。
+				</div>
+			</div>
+				<div class="pdf-options-buttons">
+					<button onclick="hideLongImageOptions()" class="btn-secondary">取消</button>
+					<button onclick="confirmExportLongImage()" class="btn-success">导出长图</button>
+				</div>
+			</div>
+            
+			<!-- PDF导出选项 -->
+            <div id="pdfOptions" class="pdf-options">
+                <label>PDF导出选项：</label>
+                <select id="pdfType">
+                    <option value="text">文字版PDF（可复制，使用浏览器打印功能）</option>
+                    <option value="image">图片版PDF（可能因字体兼容性原因，导出效果和预览效果有微小差异）</option>
+                </select>
+                <label>页面尺寸：</label>
+                <select id="pageSize">
+                    <option value="a4">A4</option>
+                    <option value="letter">Letter</option>
+                    <option value="legal">Legal</option>
+                </select>
+                <label>页面方向：</label>
+                <select id="pageOrientation">
+                    <option value="portrait">纵向</option>
+                    <option value="landscape">横向</option>
+                </select>
+                <label>边距（毫米）：</label>
+                <input type="number" id="pageMargin" value="10" min="5" max="50">
+                <div class="pdf-options-buttons">
+                    <button onclick="hidePdfOptions()" class="btn-secondary">取消</button>
+                    <button onclick="generatePDF()" class="btn-success">生成PDF</button>
+                </div>
+            </div>
+            
+            <!-- 按钮区域 -->
+            <div class="panel-header">操作</div>
+            <div class="buttons">
+                <button onclick="convertMarkdown()">转换</button>
+                <button onclick="copyToClipboard()">复制HTML</button>
+                <button onclick="downloadHtml()">下载HTML</button>
+				<button onclick="exportLongImage()" class="btn-success">导出长图(PNG)</button>
+                <button onclick="showPdfOptions()" class="btn-danger">导出PDF</button>
+                <button onclick="clearAll()" class="btn-secondary">清空</button>
+            </div>
+            
+            <!-- HTML 输出区域 -->
+            <div class="panel-header">HTML 代码</div>
+            <div class="textarea-container">
+                <div class="label">转换后的 HTML 代码：</div>
+                <textarea id="htmlOutput" placeholder="转换后的HTML代码将显示在这里..." readonly></textarea>
+            </div>
+        </div>
+        
+        <!-- 右侧面板：预览 -->
+        <div class="right-panel">
+            <div class="preview-header">
+                <h2>HTML 预览</h2>
+                <div class="preview-actions">
+                    <button id="refreshBtn" class="preview-btn" onclick="refreshPreview()">刷新预览</button>
+                    <button id="fullscreenBtn" class="preview-btn" onclick="togglePreviewFullscreen()">全屏</button>
+                </div>
+            </div>
+            <div class="preview-container">
+                <iframe id="htmlPreview"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图表放大显示模态框 -->
+    <div id="mermaidModal" class="modal">
+        <div class="modal-header">
+            <div class="modal-header-left">
+                <div class="modal-title" id="modalTitle">图表预览</div>
+                <div class="zoom-control">
+                    <label for="zoomSlider">放大倍数:</label>
+                    <input type="range" id="zoomSlider" min="1" max="5" step="0.1" value="1">
+                    <span class="zoomValue" id="zoomValue">1x</span>
+                </div>
+            </div>
+            <div class="modal-header-right">
+                <button class="modal-btn" onclick="exportCurrentSVG()">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white">
+                        <path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2v9.67z"/>
+                    </svg>
+                    导出SVG
+                </button>
+                <button class="modal-btn" onclick="exportCurrentPNG()">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white">
+                        <path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2v9.67z"/>
+                    </svg>
+                    导出PNG
+                </button>
+                <span class="modal-close" onclick="closeModal()">&times;</span>
+            </div>
+        </div>
+        <div class="modal-content-container" id="modalContentContainer">
+            <div id="modalChartContainer" class="modal-chart-container">
+                <!-- 图表将在这里显示 -->
+            </div>
+        </div>
+    </div>
+    
+    <!-- 加载指示器 -->
+    <div id="loadingIndicator" class="loading">
+        <div class="loading-spinner"></div>
+        <div>正在生成PDF，请稍候...</div>
+    </div>
+    
+    <!-- 用于触发下载的隐藏链接 -->
+    <a id="downloadLink" class="download-link"></a>
+
+    <!-- 外置加载代码，已注释
+	<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script> 
+	-->
+	<script>/**
+ * marked v15.0.6 - a markdown parser
+ * Copyright (c) 2011-2025, Christopher Jeffrey. (MIT Licensed)
+ * https://github.com/markedjs/marked
+ */
+!function(e,t){"object"==typeof exports&&"undefined"!=typeof module?t(exports):"function"==typeof define&&define.amd?define(["exports"],t):t((e="undefined"!=typeof globalThis?globalThis:e||self).marked={})}(this,(function(e){"use strict";function t(){return{async:!1,breaks:!1,extensions:null,gfm:!0,hooks:null,pedantic:!1,renderer:null,silent:!1,tokenizer:null,walkTokens:null}}function n(t){e.defaults=t}e.defaults={async:!1,breaks:!1,extensions:null,gfm:!0,hooks:null,pedantic:!1,renderer:null,silent:!1,tokenizer:null,walkTokens:null};const s={exec:()=>null};function r(e,t=""){let n="string"==typeof e?e:e.source;const s={replace:(e,t)=>{let r="string"==typeof t?t:t.source;return r=r.replace(i.caret,"$1"),n=n.replace(e,r),s},getRegex:()=>new RegExp(n,t)};return s}const i={codeRemoveIndent:/^(?: {1,4}| {0,3}\t)/gm,outputLinkReplace:/\\([\[\]])/g,indentCodeCompensation:/^(\s+)(?:```)/,beginningSpace:/^\s+/,endingHash:/#$/,startingSpaceChar:/^ /,endingSpaceChar:/ $/,nonSpaceChar:/[^ ]/,newLineCharGlobal:/\n/g,tabCharGlobal:/\t/g,multipleSpaceGlobal:/\s+/g,blankLine:/^[ \t]*$/,doubleBlankLine:/\n[ \t]*\n[ \t]*$/,blockquoteStart:/^ {0,3}>/,blockquoteSetextReplace:/\n {0,3}((?:=+|-+) *)(?=\n|$)/g,blockquoteSetextReplace2:/^ {0,3}>[ \t]?/gm,listReplaceTabs:/^\t+/,listReplaceNesting:/^ {1,4}(?=( {4})*[^ ])/g,listIsTask:/^\[[ xX]\] /,listReplaceTask:/^\[[ xX]\] +/,anyLine:/\n.*\n/,hrefBrackets:/^<(.*)>$/,tableDelimiter:/[:|]/,tableAlignChars:/^\||\| *$/g,tableRowBlankLine:/\n[ \t]*$/,tableAlignRight:/^ *-+: *$/,tableAlignCenter:/^ *:-+: *$/,tableAlignLeft:/^ *:-+ *$/,startATag:/^<a /i,endATag:/^<\/a>/i,startPreScriptTag:/^<(pre|code|kbd|script)(\s|>)/i,endPreScriptTag:/^<\/(pre|code|kbd|script)(\s|>)/i,startAngleBracket:/^</,endAngleBracket:/>$/,pedanticHrefTitle:/^([^'"]*[^\s])\s+(['"])(.*)\2/,unicodeAlphaNumeric:/[\p{L}\p{N}]/u,escapeTest:/[&<>"']/,escapeReplace:/[&<>"']/g,escapeTestNoEncode:/[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/,escapeReplaceNoEncode:/[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/g,unescapeTest:/&(#(?:\d+)|(?:#x[0-9A-Fa-f]+)|(?:\w+));?/gi,caret:/(^|[^\[])\^/g,percentDecode:/%25/g,findPipe:/\|/g,splitPipe:/ \|/,slashPipe:/\\\|/g,carriageReturn:/\r\n|\r/g,spaceLine:/^ +$/gm,notSpaceStart:/^\S*/,endingNewline:/\n$/,listItemRegex:e=>new RegExp(`^( {0,3}${e})((?:[\t ][^\\n]*)?(?:\\n|$))`),nextBulletRegex:e=>new RegExp(`^ {0,${Math.min(3,e-1)}}(?:[*+-]|\\d{1,9}[.)])((?:[ \t][^\\n]*)?(?:\\n|$))`),hrRegex:e=>new RegExp(`^ {0,${Math.min(3,e-1)}}((?:- *){3,}|(?:_ *){3,}|(?:\\* *){3,})(?:\\n+|$)`),fencesBeginRegex:e=>new RegExp(`^ {0,${Math.min(3,e-1)}}(?:\`\`\`|~~~)`),headingBeginRegex:e=>new RegExp(`^ {0,${Math.min(3,e-1)}}#`),htmlBeginRegex:e=>new RegExp(`^ {0,${Math.min(3,e-1)}}<(?:[a-z].*>|!--)`,"i")},l=/^ {0,3}((?:-[\t ]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})(?:\n+|$)/,o=/(?:[*+-]|\d{1,9}[.)])/,a=r(/^(?!bull |blockCode|fences|blockquote|heading|html)((?:.|\n(?!\s*?\n|bull |blockCode|fences|blockquote|heading|html))+?)\n {0,3}(=+|-+) *(?:\n+|$)/).replace(/bull/g,o).replace(/blockCode/g,/(?: {4}| {0,3}\t)/).replace(/fences/g,/ {0,3}(?:`{3,}|~{3,})/).replace(/blockquote/g,/ {0,3}>/).replace(/heading/g,/ {0,3}#{1,6}/).replace(/html/g,/ {0,3}<[^\n>]+>\n/).getRegex(),c=/^([^\n]+(?:\n(?!hr|heading|lheading|blockquote|fences|list|html|table| +\n)[^\n]+)*)/,h=/(?!\s*\])(?:\\.|[^\[\]\\])+/,p=r(/^ {0,3}\[(label)\]: *(?:\n[ \t]*)?([^<\s][^\s]*|<.*?>)(?:(?: +(?:\n[ \t]*)?| *\n[ \t]*)(title))? *(?:\n+|$)/).replace("label",h).replace("title",/(?:"(?:\\"?|[^"\\])*"|'[^'\n]*(?:\n[^'\n]+)*\n?'|\([^()]*\))/).getRegex(),u=r(/^( {0,3}bull)([ \t][^\n]+?)?(?:\n|$)/).replace(/bull/g,o).getRegex(),g="address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul",k=/<!--(?:-?>|[\s\S]*?(?:-->|$))/,d=r("^ {0,3}(?:<(script|pre|style|textarea)[\\s>][\\s\\S]*?(?:</\\1>[^\\n]*\\n+|$)|comment[^\\n]*(\\n+|$)|<\\?[\\s\\S]*?(?:\\?>\\n*|$)|<![A-Z][\\s\\S]*?(?:>\\n*|$)|<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>\\n*|$)|</?(tag)(?: +|\\n|/?>)[\\s\\S]*?(?:(?:\\n[ \t]*)+\\n|$)|<(?!script|pre|style|textarea)([a-z][\\w-]*)(?:attribute)*? */?>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ \t]*)+\\n|$)|</(?!script|pre|style|textarea)[a-z][\\w-]*\\s*>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ \t]*)+\\n|$))","i").replace("comment",k).replace("tag",g).replace("attribute",/ +[a-zA-Z:_][\w.:-]*(?: *= *"[^"\n]*"| *= *'[^'\n]*'| *= *[^\s"'=<>`]+)?/).getRegex(),f=r(c).replace("hr",l).replace("heading"," {0,3}#{1,6}(?:\\s|$)").replace("|lheading","").replace("|table","").replace("blockquote"," {0,3}>").replace("fences"," {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~{3,})[^\\n]*\\n").replace("list"," {0,3}(?:[*+-]|1[.)]) ").replace("html","</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag",g).getRegex(),x={blockquote:r(/^( {0,3}> ?(paragraph|[^\n]*)(?:\n|$))+/).replace("paragraph",f).getRegex(),code:/^((?: {4}| {0,3}\t)[^\n]+(?:\n(?:[ \t]*(?:\n|$))*)?)+/,def:p,fences:/^ {0,3}(`{3,}(?=[^`\n]*(?:\n|$))|~{3,})([^\n]*)(?:\n|$)(?:|([\s\S]*?)(?:\n|$))(?: {0,3}\1[~`]* *(?=\n|$)|$)/,heading:/^ {0,3}(#{1,6})(?=\s|$)(.*)(?:\n+|$)/,hr:l,html:d,lheading:a,list:u,newline:/^(?:[ \t]*(?:\n|$))+/,paragraph:f,table:s,text:/^[^\n]+/},b=r("^ *([^\\n ].*)\\n {0,3}((?:\\| *)?:?-+:? *(?:\\| *:?-+:? *)*(?:\\| *)?)(?:\\n((?:(?! *\\n|hr|heading|blockquote|code|fences|list|html).*(?:\\n|$))*)\\n*|$)").replace("hr",l).replace("heading"," {0,3}#{1,6}(?:\\s|$)").replace("blockquote"," {0,3}>").replace("code","(?: {4}| {0,3}\t)[^\\n]").replace("fences"," {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~{3,})[^\\n]*\\n").replace("list"," {0,3}(?:[*+-]|1[.)]) ").replace("html","</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag",g).getRegex(),w={...x,table:b,paragraph:r(c).replace("hr",l).replace("heading"," {0,3}#{1,6}(?:\\s|$)").replace("|lheading","").replace("table",b).replace("blockquote"," {0,3}>").replace("fences"," {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~{3,})[^\\n]*\\n").replace("list"," {0,3}(?:[*+-]|1[.)]) ").replace("html","</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag",g).getRegex()},m={...x,html:r("^ *(?:comment *(?:\\n|\\s*$)|<(tag)[\\s\\S]+?</\\1> *(?:\\n{2,}|\\s*$)|<tag(?:\"[^\"]*\"|'[^']*'|\\s[^'\"/>\\s]*)*?/?> *(?:\\n{2,}|\\s*$))").replace("comment",k).replace(/tag/g,"(?!(?:a|em|strong|small|s|cite|q|dfn|abbr|data|time|code|var|samp|kbd|sub|sup|i|b|u|mark|ruby|rt|rp|bdi|bdo|span|br|wbr|ins|del|img)\\b)\\w+(?!:|[^\\w\\s@]*@)\\b").getRegex(),def:/^ *\[([^\]]+)\]: *<?([^\s>]+)>?(?: +(["(][^\n]+[")]))? *(?:\n+|$)/,heading:/^(#{1,6})(.*)(?:\n+|$)/,fences:s,lheading:/^(.+?)\n {0,3}(=+|-+) *(?:\n+|$)/,paragraph:r(c).replace("hr",l).replace("heading"," *#{1,6} *[^\n]").replace("lheading",a).replace("|table","").replace("blockquote"," {0,3}>").replace("|fences","").replace("|list","").replace("|html","").replace("|tag","").getRegex()},y=/^( {2,}|\\)\n(?!\s*$)/,$=/[\p{P}\p{S}]/u,R=/[\s\p{P}\p{S}]/u,S=/[^\s\p{P}\p{S}]/u,T=r(/^((?![*_])punctSpace)/,"u").replace(/punctSpace/g,R).getRegex(),z=/(?!~)[\p{P}\p{S}]/u,A=/^(?:\*+(?:((?!\*)punct)|[^\s*]))|^_+(?:((?!_)punct)|([^\s_]))/,_=r(A,"u").replace(/punct/g,$).getRegex(),P=r(A,"u").replace(/punct/g,z).getRegex(),I="^[^_*]*?__[^_*]*?\\*[^_*]*?(?=__)|[^*]+(?=[^*])|(?!\\*)punct(\\*+)(?=[\\s]|$)|notPunctSpace(\\*+)(?!\\*)(?=punctSpace|$)|(?!\\*)punctSpace(\\*+)(?=notPunctSpace)|[\\s](\\*+)(?!\\*)(?=punct)|(?!\\*)punct(\\*+)(?!\\*)(?=punct)|notPunctSpace(\\*+)(?=notPunctSpace)",L=r(I,"gu").replace(/notPunctSpace/g,S).replace(/punctSpace/g,R).replace(/punct/g,$).getRegex(),B=r(I,"gu").replace(/notPunctSpace/g,/(?:[^\s\p{P}\p{S}]|~)/u).replace(/punctSpace/g,/(?!~)[\s\p{P}\p{S}]/u).replace(/punct/g,z).getRegex(),C=r("^[^_*]*?\\*\\*[^_*]*?_[^_*]*?(?=\\*\\*)|[^_]+(?=[^_])|(?!_)punct(_+)(?=[\\s]|$)|notPunctSpace(_+)(?!_)(?=punctSpace|$)|(?!_)punctSpace(_+)(?=notPunctSpace)|[\\s](_+)(?!_)(?=punct)|(?!_)punct(_+)(?!_)(?=punct)","gu").replace(/notPunctSpace/g,S).replace(/punctSpace/g,R).replace(/punct/g,$).getRegex(),E=r(/\\(punct)/,"gu").replace(/punct/g,$).getRegex(),q=r(/^<(scheme:[^\s\x00-\x1f<>]*|email)>/).replace("scheme",/[a-zA-Z][a-zA-Z0-9+.-]{1,31}/).replace("email",/[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+(@)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+(?![-_])/).getRegex(),Z=r(k).replace("(?:--\x3e|$)","--\x3e").getRegex(),v=r("^comment|^</[a-zA-Z][\\w:-]*\\s*>|^<[a-zA-Z][\\w-]*(?:attribute)*?\\s*/?>|^<\\?[\\s\\S]*?\\?>|^<![a-zA-Z]+\\s[\\s\\S]*?>|^<!\\[CDATA\\[[\\s\\S]*?\\]\\]>").replace("comment",Z).replace("attribute",/\s+[a-zA-Z:_][\w.:-]*(?:\s*=\s*"[^"]*"|\s*=\s*'[^']*'|\s*=\s*[^\s"'=<>`]+)?/).getRegex(),D=/(?:\[(?:\\.|[^\[\]\\])*\]|\\.|`[^`]*`|[^\[\]\\`])*?/,M=r(/^!?\[(label)\]\(\s*(href)(?:\s+(title))?\s*\)/).replace("label",D).replace("href",/<(?:\\.|[^\n<>\\])+>|[^\s\x00-\x1f]*/).replace("title",/"(?:\\"?|[^"\\])*"|'(?:\\'?|[^'\\])*'|\((?:\\\)?|[^)\\])*\)/).getRegex(),O=r(/^!?\[(label)\]\[(ref)\]/).replace("label",D).replace("ref",h).getRegex(),Q=r(/^!?\[(ref)\](?:\[\])?/).replace("ref",h).getRegex(),j={_backpedal:s,anyPunctuation:E,autolink:q,blockSkip:/\[[^[\]]*?\]\((?:\\.|[^\\\(\)]|\((?:\\.|[^\\\(\)])*\))*\)|`[^`]*?`|<[^<>]*?>/g,br:y,code:/^(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/,del:s,emStrongLDelim:_,emStrongRDelimAst:L,emStrongRDelimUnd:C,escape:/^\\([!"#$%&'()*+,\-./:;<=>?@\[\]\\^_`{|}~])/,link:M,nolink:Q,punctuation:T,reflink:O,reflinkSearch:r("reflink|nolink(?!\\()","g").replace("reflink",O).replace("nolink",Q).getRegex(),tag:v,text:/^(`+|[^`])(?:(?= {2,}\n)|[\s\S]*?(?:(?=[\\<!\[`*_]|\b_|$)|[^ ](?= {2,}\n)))/,url:s},N={...j,link:r(/^!?\[(label)\]\((.*?)\)/).replace("label",D).getRegex(),reflink:r(/^!?\[(label)\]\s*\[([^\]]*)\]/).replace("label",D).getRegex()},G={...j,emStrongRDelimAst:B,emStrongLDelim:P,url:r(/^((?:ftp|https?):\/\/|www\.)(?:[a-zA-Z0-9\-]+\.?)+[^\s<]*|^email/,"i").replace("email",/[A-Za-z0-9._+-]+(@)[a-zA-Z0-9-_]+(?:\.[a-zA-Z0-9-_]*[a-zA-Z0-9])+(?![-_])/).getRegex(),_backpedal:/(?:[^?!.,:;*_'"~()&]+|\([^)]*\)|&(?![a-zA-Z0-9]+;$)|[?!.,:;*_'"~)]+(?!$))+/,del:/^(~~?)(?=[^\s~])((?:\\.|[^\\])*?(?:\\.|[^\s~\\]))\1(?=[^~]|$)/,text:/^([`~]+|[^`~])(?:(?= {2,}\n)|(?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)|[\s\S]*?(?:(?=[\\<!\[`*~_]|\b_|https?:\/\/|ftp:\/\/|www\.|$)|[^ ](?= {2,}\n)|[^a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-](?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)))/},H={...G,br:r(y).replace("{2,}","*").getRegex(),text:r(G.text).replace("\\b_","\\b_| {2,}\\n").replace(/\{2,\}/g,"*").getRegex()},X={normal:x,gfm:w,pedantic:m},F={normal:j,gfm:G,breaks:H,pedantic:N},U={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"},J=e=>U[e];function K(e,t){if(t){if(i.escapeTest.test(e))return e.replace(i.escapeReplace,J)}else if(i.escapeTestNoEncode.test(e))return e.replace(i.escapeReplaceNoEncode,J);return e}function V(e){try{e=encodeURI(e).replace(i.percentDecode,"%")}catch{return null}return e}function W(e,t){const n=e.replace(i.findPipe,((e,t,n)=>{let s=!1,r=t;for(;--r>=0&&"\\"===n[r];)s=!s;return s?"|":" |"})).split(i.splitPipe);let s=0;if(n[0].trim()||n.shift(),n.length>0&&!n.at(-1)?.trim()&&n.pop(),t)if(n.length>t)n.splice(t);else for(;n.length<t;)n.push("");for(;s<n.length;s++)n[s]=n[s].trim().replace(i.slashPipe,"|");return n}function Y(e,t,n){const s=e.length;if(0===s)return"";let r=0;for(;r<s;){if(e.charAt(s-r-1)!==t)break;r++}return e.slice(0,s-r)}function ee(e,t,n,s,r){const i=t.href,l=t.title||null,o=e[1].replace(r.other.outputLinkReplace,"$1");if("!"!==e[0].charAt(0)){s.state.inLink=!0;const e={type:"link",raw:n,href:i,title:l,text:o,tokens:s.inlineTokens(o)};return s.state.inLink=!1,e}return{type:"image",raw:n,href:i,title:l,text:o}}class te{options;rules;lexer;constructor(t){this.options=t||e.defaults}space(e){const t=this.rules.block.newline.exec(e);if(t&&t[0].length>0)return{type:"space",raw:t[0]}}code(e){const t=this.rules.block.code.exec(e);if(t){const e=t[0].replace(this.rules.other.codeRemoveIndent,"");return{type:"code",raw:t[0],codeBlockStyle:"indented",text:this.options.pedantic?e:Y(e,"\n")}}}fences(e){const t=this.rules.block.fences.exec(e);if(t){const e=t[0],n=function(e,t,n){const s=e.match(n.other.indentCodeCompensation);if(null===s)return t;const r=s[1];return t.split("\n").map((e=>{const t=e.match(n.other.beginningSpace);if(null===t)return e;const[s]=t;return s.length>=r.length?e.slice(r.length):e})).join("\n")}(e,t[3]||"",this.rules);return{type:"code",raw:e,lang:t[2]?t[2].trim().replace(this.rules.inline.anyPunctuation,"$1"):t[2],text:n}}}heading(e){const t=this.rules.block.heading.exec(e);if(t){let e=t[2].trim();if(this.rules.other.endingHash.test(e)){const t=Y(e,"#");this.options.pedantic?e=t.trim():t&&!this.rules.other.endingSpaceChar.test(t)||(e=t.trim())}return{type:"heading",raw:t[0],depth:t[1].length,text:e,tokens:this.lexer.inline(e)}}}hr(e){const t=this.rules.block.hr.exec(e);if(t)return{type:"hr",raw:Y(t[0],"\n")}}blockquote(e){const t=this.rules.block.blockquote.exec(e);if(t){let e=Y(t[0],"\n").split("\n"),n="",s="";const r=[];for(;e.length>0;){let t=!1;const i=[];let l;for(l=0;l<e.length;l++)if(this.rules.other.blockquoteStart.test(e[l]))i.push(e[l]),t=!0;else{if(t)break;i.push(e[l])}e=e.slice(l);const o=i.join("\n"),a=o.replace(this.rules.other.blockquoteSetextReplace,"\n    $1").replace(this.rules.other.blockquoteSetextReplace2,"");n=n?`${n}\n${o}`:o,s=s?`${s}\n${a}`:a;const c=this.lexer.state.top;if(this.lexer.state.top=!0,this.lexer.blockTokens(a,r,!0),this.lexer.state.top=c,0===e.length)break;const h=r.at(-1);if("code"===h?.type)break;if("blockquote"===h?.type){const t=h,i=t.raw+"\n"+e.join("\n"),l=this.blockquote(i);r[r.length-1]=l,n=n.substring(0,n.length-t.raw.length)+l.raw,s=s.substring(0,s.length-t.text.length)+l.text;break}if("list"!==h?.type);else{const t=h,i=t.raw+"\n"+e.join("\n"),l=this.list(i);r[r.length-1]=l,n=n.substring(0,n.length-h.raw.length)+l.raw,s=s.substring(0,s.length-t.raw.length)+l.raw,e=i.substring(r.at(-1).raw.length).split("\n")}}return{type:"blockquote",raw:n,tokens:r,text:s}}}list(e){let t=this.rules.block.list.exec(e);if(t){let n=t[1].trim();const s=n.length>1,r={type:"list",raw:"",ordered:s,start:s?+n.slice(0,-1):"",loose:!1,items:[]};n=s?`\\d{1,9}\\${n.slice(-1)}`:`\\${n}`,this.options.pedantic&&(n=s?n:"[*+-]");const i=this.rules.other.listItemRegex(n);let l=!1;for(;e;){let n=!1,s="",o="";if(!(t=i.exec(e)))break;if(this.rules.block.hr.test(e))break;s=t[0],e=e.substring(s.length);let a=t[2].split("\n",1)[0].replace(this.rules.other.listReplaceTabs,(e=>" ".repeat(3*e.length))),c=e.split("\n",1)[0],h=!a.trim(),p=0;if(this.options.pedantic?(p=2,o=a.trimStart()):h?p=t[1].length+1:(p=t[2].search(this.rules.other.nonSpaceChar),p=p>4?1:p,o=a.slice(p),p+=t[1].length),h&&this.rules.other.blankLine.test(c)&&(s+=c+"\n",e=e.substring(c.length+1),n=!0),!n){const t=this.rules.other.nextBulletRegex(p),n=this.rules.other.hrRegex(p),r=this.rules.other.fencesBeginRegex(p),i=this.rules.other.headingBeginRegex(p),l=this.rules.other.htmlBeginRegex(p);for(;e;){const u=e.split("\n",1)[0];let g;if(c=u,this.options.pedantic?(c=c.replace(this.rules.other.listReplaceNesting,"  "),g=c):g=c.replace(this.rules.other.tabCharGlobal,"    "),r.test(c))break;if(i.test(c))break;if(l.test(c))break;if(t.test(c))break;if(n.test(c))break;if(g.search(this.rules.other.nonSpaceChar)>=p||!c.trim())o+="\n"+g.slice(p);else{if(h)break;if(a.replace(this.rules.other.tabCharGlobal,"    ").search(this.rules.other.nonSpaceChar)>=4)break;if(r.test(a))break;if(i.test(a))break;if(n.test(a))break;o+="\n"+c}h||c.trim()||(h=!0),s+=u+"\n",e=e.substring(u.length+1),a=g.slice(p)}}r.loose||(l?r.loose=!0:this.rules.other.doubleBlankLine.test(s)&&(l=!0));let u,g=null;this.options.gfm&&(g=this.rules.other.listIsTask.exec(o),g&&(u="[ ] "!==g[0],o=o.replace(this.rules.other.listReplaceTask,""))),r.items.push({type:"list_item",raw:s,task:!!g,checked:u,loose:!1,text:o,tokens:[]}),r.raw+=s}const o=r.items.at(-1);if(!o)return;o.raw=o.raw.trimEnd(),o.text=o.text.trimEnd(),r.raw=r.raw.trimEnd();for(let e=0;e<r.items.length;e++)if(this.lexer.state.top=!1,r.items[e].tokens=this.lexer.blockTokens(r.items[e].text,[]),!r.loose){const t=r.items[e].tokens.filter((e=>"space"===e.type)),n=t.length>0&&t.some((e=>this.rules.other.anyLine.test(e.raw)));r.loose=n}if(r.loose)for(let e=0;e<r.items.length;e++)r.items[e].loose=!0;return r}}html(e){const t=this.rules.block.html.exec(e);if(t){return{type:"html",block:!0,raw:t[0],pre:"pre"===t[1]||"script"===t[1]||"style"===t[1],text:t[0]}}}def(e){const t=this.rules.block.def.exec(e);if(t){const e=t[1].toLowerCase().replace(this.rules.other.multipleSpaceGlobal," "),n=t[2]?t[2].replace(this.rules.other.hrefBrackets,"$1").replace(this.rules.inline.anyPunctuation,"$1"):"",s=t[3]?t[3].substring(1,t[3].length-1).replace(this.rules.inline.anyPunctuation,"$1"):t[3];return{type:"def",tag:e,raw:t[0],href:n,title:s}}}table(e){const t=this.rules.block.table.exec(e);if(!t)return;if(!this.rules.other.tableDelimiter.test(t[2]))return;const n=W(t[1]),s=t[2].replace(this.rules.other.tableAlignChars,"").split("|"),r=t[3]?.trim()?t[3].replace(this.rules.other.tableRowBlankLine,"").split("\n"):[],i={type:"table",raw:t[0],header:[],align:[],rows:[]};if(n.length===s.length){for(const e of s)this.rules.other.tableAlignRight.test(e)?i.align.push("right"):this.rules.other.tableAlignCenter.test(e)?i.align.push("center"):this.rules.other.tableAlignLeft.test(e)?i.align.push("left"):i.align.push(null);for(let e=0;e<n.length;e++)i.header.push({text:n[e],tokens:this.lexer.inline(n[e]),header:!0,align:i.align[e]});for(const e of r)i.rows.push(W(e,i.header.length).map(((e,t)=>({text:e,tokens:this.lexer.inline(e),header:!1,align:i.align[t]}))));return i}}lheading(e){const t=this.rules.block.lheading.exec(e);if(t)return{type:"heading",raw:t[0],depth:"="===t[2].charAt(0)?1:2,text:t[1],tokens:this.lexer.inline(t[1])}}paragraph(e){const t=this.rules.block.paragraph.exec(e);if(t){const e="\n"===t[1].charAt(t[1].length-1)?t[1].slice(0,-1):t[1];return{type:"paragraph",raw:t[0],text:e,tokens:this.lexer.inline(e)}}}text(e){const t=this.rules.block.text.exec(e);if(t)return{type:"text",raw:t[0],text:t[0],tokens:this.lexer.inline(t[0])}}escape(e){const t=this.rules.inline.escape.exec(e);if(t)return{type:"escape",raw:t[0],text:t[1]}}tag(e){const t=this.rules.inline.tag.exec(e);if(t)return!this.lexer.state.inLink&&this.rules.other.startATag.test(t[0])?this.lexer.state.inLink=!0:this.lexer.state.inLink&&this.rules.other.endATag.test(t[0])&&(this.lexer.state.inLink=!1),!this.lexer.state.inRawBlock&&this.rules.other.startPreScriptTag.test(t[0])?this.lexer.state.inRawBlock=!0:this.lexer.state.inRawBlock&&this.rules.other.endPreScriptTag.test(t[0])&&(this.lexer.state.inRawBlock=!1),{type:"html",raw:t[0],inLink:this.lexer.state.inLink,inRawBlock:this.lexer.state.inRawBlock,block:!1,text:t[0]}}link(e){const t=this.rules.inline.link.exec(e);if(t){const e=t[2].trim();if(!this.options.pedantic&&this.rules.other.startAngleBracket.test(e)){if(!this.rules.other.endAngleBracket.test(e))return;const t=Y(e.slice(0,-1),"\\");if((e.length-t.length)%2==0)return}else{const e=function(e,t){if(-1===e.indexOf(t[1]))return-1;let n=0;for(let s=0;s<e.length;s++)if("\\"===e[s])s++;else if(e[s]===t[0])n++;else if(e[s]===t[1]&&(n--,n<0))return s;return-1}(t[2],"()");if(e>-1){const n=(0===t[0].indexOf("!")?5:4)+t[1].length+e;t[2]=t[2].substring(0,e),t[0]=t[0].substring(0,n).trim(),t[3]=""}}let n=t[2],s="";if(this.options.pedantic){const e=this.rules.other.pedanticHrefTitle.exec(n);e&&(n=e[1],s=e[3])}else s=t[3]?t[3].slice(1,-1):"";return n=n.trim(),this.rules.other.startAngleBracket.test(n)&&(n=this.options.pedantic&&!this.rules.other.endAngleBracket.test(e)?n.slice(1):n.slice(1,-1)),ee(t,{href:n?n.replace(this.rules.inline.anyPunctuation,"$1"):n,title:s?s.replace(this.rules.inline.anyPunctuation,"$1"):s},t[0],this.lexer,this.rules)}}reflink(e,t){let n;if((n=this.rules.inline.reflink.exec(e))||(n=this.rules.inline.nolink.exec(e))){const e=t[(n[2]||n[1]).replace(this.rules.other.multipleSpaceGlobal," ").toLowerCase()];if(!e){const e=n[0].charAt(0);return{type:"text",raw:e,text:e}}return ee(n,e,n[0],this.lexer,this.rules)}}emStrong(e,t,n=""){let s=this.rules.inline.emStrongLDelim.exec(e);if(!s)return;if(s[3]&&n.match(this.rules.other.unicodeAlphaNumeric))return;if(!(s[1]||s[2]||"")||!n||this.rules.inline.punctuation.exec(n)){const n=[...s[0]].length-1;let r,i,l=n,o=0;const a="*"===s[0][0]?this.rules.inline.emStrongRDelimAst:this.rules.inline.emStrongRDelimUnd;for(a.lastIndex=0,t=t.slice(-1*e.length+n);null!=(s=a.exec(t));){if(r=s[1]||s[2]||s[3]||s[4]||s[5]||s[6],!r)continue;if(i=[...r].length,s[3]||s[4]){l+=i;continue}if((s[5]||s[6])&&n%3&&!((n+i)%3)){o+=i;continue}if(l-=i,l>0)continue;i=Math.min(i,i+l+o);const t=[...s[0]][0].length,a=e.slice(0,n+s.index+t+i);if(Math.min(n,i)%2){const e=a.slice(1,-1);return{type:"em",raw:a,text:e,tokens:this.lexer.inlineTokens(e)}}const c=a.slice(2,-2);return{type:"strong",raw:a,text:c,tokens:this.lexer.inlineTokens(c)}}}}codespan(e){const t=this.rules.inline.code.exec(e);if(t){let e=t[2].replace(this.rules.other.newLineCharGlobal," ");const n=this.rules.other.nonSpaceChar.test(e),s=this.rules.other.startingSpaceChar.test(e)&&this.rules.other.endingSpaceChar.test(e);return n&&s&&(e=e.substring(1,e.length-1)),{type:"codespan",raw:t[0],text:e}}}br(e){const t=this.rules.inline.br.exec(e);if(t)return{type:"br",raw:t[0]}}del(e){const t=this.rules.inline.del.exec(e);if(t)return{type:"del",raw:t[0],text:t[2],tokens:this.lexer.inlineTokens(t[2])}}autolink(e){const t=this.rules.inline.autolink.exec(e);if(t){let e,n;return"@"===t[2]?(e=t[1],n="mailto:"+e):(e=t[1],n=e),{type:"link",raw:t[0],text:e,href:n,tokens:[{type:"text",raw:e,text:e}]}}}url(e){let t;if(t=this.rules.inline.url.exec(e)){let e,n;if("@"===t[2])e=t[0],n="mailto:"+e;else{let s;do{s=t[0],t[0]=this.rules.inline._backpedal.exec(t[0])?.[0]??""}while(s!==t[0]);e=t[0],n="www."===t[1]?"http://"+t[0]:t[0]}return{type:"link",raw:t[0],text:e,href:n,tokens:[{type:"text",raw:e,text:e}]}}}inlineText(e){const t=this.rules.inline.text.exec(e);if(t){const e=this.lexer.state.inRawBlock;return{type:"text",raw:t[0],text:t[0],escaped:e}}}}class ne{tokens;options;state;tokenizer;inlineQueue;constructor(t){this.tokens=[],this.tokens.links=Object.create(null),this.options=t||e.defaults,this.options.tokenizer=this.options.tokenizer||new te,this.tokenizer=this.options.tokenizer,this.tokenizer.options=this.options,this.tokenizer.lexer=this,this.inlineQueue=[],this.state={inLink:!1,inRawBlock:!1,top:!0};const n={other:i,block:X.normal,inline:F.normal};this.options.pedantic?(n.block=X.pedantic,n.inline=F.pedantic):this.options.gfm&&(n.block=X.gfm,this.options.breaks?n.inline=F.breaks:n.inline=F.gfm),this.tokenizer.rules=n}static get rules(){return{block:X,inline:F}}static lex(e,t){return new ne(t).lex(e)}static lexInline(e,t){return new ne(t).inlineTokens(e)}lex(e){e=e.replace(i.carriageReturn,"\n"),this.blockTokens(e,this.tokens);for(let e=0;e<this.inlineQueue.length;e++){const t=this.inlineQueue[e];this.inlineTokens(t.src,t.tokens)}return this.inlineQueue=[],this.tokens}blockTokens(e,t=[],n=!1){for(this.options.pedantic&&(e=e.replace(i.tabCharGlobal,"    ").replace(i.spaceLine,""));e;){let s;if(this.options.extensions?.block?.some((n=>!!(s=n.call({lexer:this},e,t))&&(e=e.substring(s.raw.length),t.push(s),!0))))continue;if(s=this.tokenizer.space(e)){e=e.substring(s.raw.length);const n=t.at(-1);1===s.raw.length&&void 0!==n?n.raw+="\n":t.push(s);continue}if(s=this.tokenizer.code(e)){e=e.substring(s.raw.length);const n=t.at(-1);"paragraph"===n?.type||"text"===n?.type?(n.raw+="\n"+s.raw,n.text+="\n"+s.text,this.inlineQueue.at(-1).src=n.text):t.push(s);continue}if(s=this.tokenizer.fences(e)){e=e.substring(s.raw.length),t.push(s);continue}if(s=this.tokenizer.heading(e)){e=e.substring(s.raw.length),t.push(s);continue}if(s=this.tokenizer.hr(e)){e=e.substring(s.raw.length),t.push(s);continue}if(s=this.tokenizer.blockquote(e)){e=e.substring(s.raw.length),t.push(s);continue}if(s=this.tokenizer.list(e)){e=e.substring(s.raw.length),t.push(s);continue}if(s=this.tokenizer.html(e)){e=e.substring(s.raw.length),t.push(s);continue}if(s=this.tokenizer.def(e)){e=e.substring(s.raw.length);const n=t.at(-1);"paragraph"===n?.type||"text"===n?.type?(n.raw+="\n"+s.raw,n.text+="\n"+s.raw,this.inlineQueue.at(-1).src=n.text):this.tokens.links[s.tag]||(this.tokens.links[s.tag]={href:s.href,title:s.title});continue}if(s=this.tokenizer.table(e)){e=e.substring(s.raw.length),t.push(s);continue}if(s=this.tokenizer.lheading(e)){e=e.substring(s.raw.length),t.push(s);continue}let r=e;if(this.options.extensions?.startBlock){let t=1/0;const n=e.slice(1);let s;this.options.extensions.startBlock.forEach((e=>{s=e.call({lexer:this},n),"number"==typeof s&&s>=0&&(t=Math.min(t,s))})),t<1/0&&t>=0&&(r=e.substring(0,t+1))}if(this.state.top&&(s=this.tokenizer.paragraph(r))){const i=t.at(-1);n&&"paragraph"===i?.type?(i.raw+="\n"+s.raw,i.text+="\n"+s.text,this.inlineQueue.pop(),this.inlineQueue.at(-1).src=i.text):t.push(s),n=r.length!==e.length,e=e.substring(s.raw.length)}else if(s=this.tokenizer.text(e)){e=e.substring(s.raw.length);const n=t.at(-1);"text"===n?.type?(n.raw+="\n"+s.raw,n.text+="\n"+s.text,this.inlineQueue.pop(),this.inlineQueue.at(-1).src=n.text):t.push(s)}else if(e){const t="Infinite loop on byte: "+e.charCodeAt(0);if(this.options.silent){console.error(t);break}throw new Error(t)}}return this.state.top=!0,t}inline(e,t=[]){return this.inlineQueue.push({src:e,tokens:t}),t}inlineTokens(e,t=[]){let n=e,s=null;if(this.tokens.links){const e=Object.keys(this.tokens.links);if(e.length>0)for(;null!=(s=this.tokenizer.rules.inline.reflinkSearch.exec(n));)e.includes(s[0].slice(s[0].lastIndexOf("[")+1,-1))&&(n=n.slice(0,s.index)+"["+"a".repeat(s[0].length-2)+"]"+n.slice(this.tokenizer.rules.inline.reflinkSearch.lastIndex))}for(;null!=(s=this.tokenizer.rules.inline.blockSkip.exec(n));)n=n.slice(0,s.index)+"["+"a".repeat(s[0].length-2)+"]"+n.slice(this.tokenizer.rules.inline.blockSkip.lastIndex);for(;null!=(s=this.tokenizer.rules.inline.anyPunctuation.exec(n));)n=n.slice(0,s.index)+"++"+n.slice(this.tokenizer.rules.inline.anyPunctuation.lastIndex);let r=!1,i="";for(;e;){let s;if(r||(i=""),r=!1,this.options.extensions?.inline?.some((n=>!!(s=n.call({lexer:this},e,t))&&(e=e.substring(s.raw.length),t.push(s),!0))))continue;if(s=this.tokenizer.escape(e)){e=e.substring(s.raw.length),t.push(s);continue}if(s=this.tokenizer.tag(e)){e=e.substring(s.raw.length),t.push(s);continue}if(s=this.tokenizer.link(e)){e=e.substring(s.raw.length),t.push(s);continue}if(s=this.tokenizer.reflink(e,this.tokens.links)){e=e.substring(s.raw.length);const n=t.at(-1);"text"===s.type&&"text"===n?.type?(n.raw+=s.raw,n.text+=s.text):t.push(s);continue}if(s=this.tokenizer.emStrong(e,n,i)){e=e.substring(s.raw.length),t.push(s);continue}if(s=this.tokenizer.codespan(e)){e=e.substring(s.raw.length),t.push(s);continue}if(s=this.tokenizer.br(e)){e=e.substring(s.raw.length),t.push(s);continue}if(s=this.tokenizer.del(e)){e=e.substring(s.raw.length),t.push(s);continue}if(s=this.tokenizer.autolink(e)){e=e.substring(s.raw.length),t.push(s);continue}if(!this.state.inLink&&(s=this.tokenizer.url(e))){e=e.substring(s.raw.length),t.push(s);continue}let l=e;if(this.options.extensions?.startInline){let t=1/0;const n=e.slice(1);let s;this.options.extensions.startInline.forEach((e=>{s=e.call({lexer:this},n),"number"==typeof s&&s>=0&&(t=Math.min(t,s))})),t<1/0&&t>=0&&(l=e.substring(0,t+1))}if(s=this.tokenizer.inlineText(l)){e=e.substring(s.raw.length),"_"!==s.raw.slice(-1)&&(i=s.raw.slice(-1)),r=!0;const n=t.at(-1);"text"===n?.type?(n.raw+=s.raw,n.text+=s.text):t.push(s)}else if(e){const t="Infinite loop on byte: "+e.charCodeAt(0);if(this.options.silent){console.error(t);break}throw new Error(t)}}return t}}class se{options;parser;constructor(t){this.options=t||e.defaults}space(e){return""}code({text:e,lang:t,escaped:n}){const s=(t||"").match(i.notSpaceStart)?.[0],r=e.replace(i.endingNewline,"")+"\n";return s?'<pre><code class="language-'+K(s)+'">'+(n?r:K(r,!0))+"</code></pre>\n":"<pre><code>"+(n?r:K(r,!0))+"</code></pre>\n"}blockquote({tokens:e}){return`<blockquote>\n${this.parser.parse(e)}</blockquote>\n`}html({text:e}){return e}heading({tokens:e,depth:t}){return`<h${t}>${this.parser.parseInline(e)}</h${t}>\n`}hr(e){return"<hr>\n"}list(e){const t=e.ordered,n=e.start;let s="";for(let t=0;t<e.items.length;t++){const n=e.items[t];s+=this.listitem(n)}const r=t?"ol":"ul";return"<"+r+(t&&1!==n?' start="'+n+'"':"")+">\n"+s+"</"+r+">\n"}listitem(e){let t="";if(e.task){const n=this.checkbox({checked:!!e.checked});e.loose?"paragraph"===e.tokens[0]?.type?(e.tokens[0].text=n+" "+e.tokens[0].text,e.tokens[0].tokens&&e.tokens[0].tokens.length>0&&"text"===e.tokens[0].tokens[0].type&&(e.tokens[0].tokens[0].text=n+" "+K(e.tokens[0].tokens[0].text),e.tokens[0].tokens[0].escaped=!0)):e.tokens.unshift({type:"text",raw:n+" ",text:n+" ",escaped:!0}):t+=n+" "}return t+=this.parser.parse(e.tokens,!!e.loose),`<li>${t}</li>\n`}checkbox({checked:e}){return"<input "+(e?'checked="" ':"")+'disabled="" type="checkbox">'}paragraph({tokens:e}){return`<p>${this.parser.parseInline(e)}</p>\n`}table(e){let t="",n="";for(let t=0;t<e.header.length;t++)n+=this.tablecell(e.header[t]);t+=this.tablerow({text:n});let s="";for(let t=0;t<e.rows.length;t++){const r=e.rows[t];n="";for(let e=0;e<r.length;e++)n+=this.tablecell(r[e]);s+=this.tablerow({text:n})}return s&&(s=`<tbody>${s}</tbody>`),"<table>\n<thead>\n"+t+"</thead>\n"+s+"</table>\n"}tablerow({text:e}){return`<tr>\n${e}</tr>\n`}tablecell(e){const t=this.parser.parseInline(e.tokens),n=e.header?"th":"td";return(e.align?`<${n} align="${e.align}">`:`<${n}>`)+t+`</${n}>\n`}strong({tokens:e}){return`<strong>${this.parser.parseInline(e)}</strong>`}em({tokens:e}){return`<em>${this.parser.parseInline(e)}</em>`}codespan({text:e}){return`<code>${K(e,!0)}</code>`}br(e){return"<br>"}del({tokens:e}){return`<del>${this.parser.parseInline(e)}</del>`}link({href:e,title:t,tokens:n}){const s=this.parser.parseInline(n),r=V(e);if(null===r)return s;let i='<a href="'+(e=r)+'"';return t&&(i+=' title="'+K(t)+'"'),i+=">"+s+"</a>",i}image({href:e,title:t,text:n}){const s=V(e);if(null===s)return K(n);let r=`<img src="${e=s}" alt="${n}"`;return t&&(r+=` title="${K(t)}"`),r+=">",r}text(e){return"tokens"in e&&e.tokens?this.parser.parseInline(e.tokens):"escaped"in e&&e.escaped?e.text:K(e.text)}}class re{strong({text:e}){return e}em({text:e}){return e}codespan({text:e}){return e}del({text:e}){return e}html({text:e}){return e}text({text:e}){return e}link({text:e}){return""+e}image({text:e}){return""+e}br(){return""}}class ie{options;renderer;textRenderer;constructor(t){this.options=t||e.defaults,this.options.renderer=this.options.renderer||new se,this.renderer=this.options.renderer,this.renderer.options=this.options,this.renderer.parser=this,this.textRenderer=new re}static parse(e,t){return new ie(t).parse(e)}static parseInline(e,t){return new ie(t).parseInline(e)}parse(e,t=!0){let n="";for(let s=0;s<e.length;s++){const r=e[s];if(this.options.extensions?.renderers?.[r.type]){const e=r,t=this.options.extensions.renderers[e.type].call({parser:this},e);if(!1!==t||!["space","hr","heading","code","table","blockquote","list","html","paragraph","text"].includes(e.type)){n+=t||"";continue}}const i=r;switch(i.type){case"space":n+=this.renderer.space(i);continue;case"hr":n+=this.renderer.hr(i);continue;case"heading":n+=this.renderer.heading(i);continue;case"code":n+=this.renderer.code(i);continue;case"table":n+=this.renderer.table(i);continue;case"blockquote":n+=this.renderer.blockquote(i);continue;case"list":n+=this.renderer.list(i);continue;case"html":n+=this.renderer.html(i);continue;case"paragraph":n+=this.renderer.paragraph(i);continue;case"text":{let r=i,l=this.renderer.text(r);for(;s+1<e.length&&"text"===e[s+1].type;)r=e[++s],l+="\n"+this.renderer.text(r);n+=t?this.renderer.paragraph({type:"paragraph",raw:l,text:l,tokens:[{type:"text",raw:l,text:l,escaped:!0}]}):l;continue}default:{const e='Token with "'+i.type+'" type was not found.';if(this.options.silent)return console.error(e),"";throw new Error(e)}}}return n}parseInline(e,t=this.renderer){let n="";for(let s=0;s<e.length;s++){const r=e[s];if(this.options.extensions?.renderers?.[r.type]){const e=this.options.extensions.renderers[r.type].call({parser:this},r);if(!1!==e||!["escape","html","link","image","strong","em","codespan","br","del","text"].includes(r.type)){n+=e||"";continue}}const i=r;switch(i.type){case"escape":case"text":n+=t.text(i);break;case"html":n+=t.html(i);break;case"link":n+=t.link(i);break;case"image":n+=t.image(i);break;case"strong":n+=t.strong(i);break;case"em":n+=t.em(i);break;case"codespan":n+=t.codespan(i);break;case"br":n+=t.br(i);break;case"del":n+=t.del(i);break;default:{const e='Token with "'+i.type+'" type was not found.';if(this.options.silent)return console.error(e),"";throw new Error(e)}}}return n}}class le{options;block;constructor(t){this.options=t||e.defaults}static passThroughHooks=new Set(["preprocess","postprocess","processAllTokens"]);preprocess(e){return e}postprocess(e){return e}processAllTokens(e){return e}provideLexer(){return this.block?ne.lex:ne.lexInline}provideParser(){return this.block?ie.parse:ie.parseInline}}class oe{defaults={async:!1,breaks:!1,extensions:null,gfm:!0,hooks:null,pedantic:!1,renderer:null,silent:!1,tokenizer:null,walkTokens:null};options=this.setOptions;parse=this.parseMarkdown(!0);parseInline=this.parseMarkdown(!1);Parser=ie;Renderer=se;TextRenderer=re;Lexer=ne;Tokenizer=te;Hooks=le;constructor(...e){this.use(...e)}walkTokens(e,t){let n=[];for(const s of e)switch(n=n.concat(t.call(this,s)),s.type){case"table":{const e=s;for(const s of e.header)n=n.concat(this.walkTokens(s.tokens,t));for(const s of e.rows)for(const e of s)n=n.concat(this.walkTokens(e.tokens,t));break}case"list":{const e=s;n=n.concat(this.walkTokens(e.items,t));break}default:{const e=s;this.defaults.extensions?.childTokens?.[e.type]?this.defaults.extensions.childTokens[e.type].forEach((s=>{const r=e[s].flat(1/0);n=n.concat(this.walkTokens(r,t))})):e.tokens&&(n=n.concat(this.walkTokens(e.tokens,t)))}}return n}use(...e){const t=this.defaults.extensions||{renderers:{},childTokens:{}};return e.forEach((e=>{const n={...e};if(n.async=this.defaults.async||n.async||!1,e.extensions&&(e.extensions.forEach((e=>{if(!e.name)throw new Error("extension name required");if("renderer"in e){const n=t.renderers[e.name];t.renderers[e.name]=n?function(...t){let s=e.renderer.apply(this,t);return!1===s&&(s=n.apply(this,t)),s}:e.renderer}if("tokenizer"in e){if(!e.level||"block"!==e.level&&"inline"!==e.level)throw new Error("extension level must be 'block' or 'inline'");const n=t[e.level];n?n.unshift(e.tokenizer):t[e.level]=[e.tokenizer],e.start&&("block"===e.level?t.startBlock?t.startBlock.push(e.start):t.startBlock=[e.start]:"inline"===e.level&&(t.startInline?t.startInline.push(e.start):t.startInline=[e.start]))}"childTokens"in e&&e.childTokens&&(t.childTokens[e.name]=e.childTokens)})),n.extensions=t),e.renderer){const t=this.defaults.renderer||new se(this.defaults);for(const n in e.renderer){if(!(n in t))throw new Error(`renderer '${n}' does not exist`);if(["options","parser"].includes(n))continue;const s=n,r=e.renderer[s],i=t[s];t[s]=(...e)=>{let n=r.apply(t,e);return!1===n&&(n=i.apply(t,e)),n||""}}n.renderer=t}if(e.tokenizer){const t=this.defaults.tokenizer||new te(this.defaults);for(const n in e.tokenizer){if(!(n in t))throw new Error(`tokenizer '${n}' does not exist`);if(["options","rules","lexer"].includes(n))continue;const s=n,r=e.tokenizer[s],i=t[s];t[s]=(...e)=>{let n=r.apply(t,e);return!1===n&&(n=i.apply(t,e)),n}}n.tokenizer=t}if(e.hooks){const t=this.defaults.hooks||new le;for(const n in e.hooks){if(!(n in t))throw new Error(`hook '${n}' does not exist`);if(["options","block"].includes(n))continue;const s=n,r=e.hooks[s],i=t[s];le.passThroughHooks.has(n)?t[s]=e=>{if(this.defaults.async)return Promise.resolve(r.call(t,e)).then((e=>i.call(t,e)));const n=r.call(t,e);return i.call(t,n)}:t[s]=(...e)=>{let n=r.apply(t,e);return!1===n&&(n=i.apply(t,e)),n}}n.hooks=t}if(e.walkTokens){const t=this.defaults.walkTokens,s=e.walkTokens;n.walkTokens=function(e){let n=[];return n.push(s.call(this,e)),t&&(n=n.concat(t.call(this,e))),n}}this.defaults={...this.defaults,...n}})),this}setOptions(e){return this.defaults={...this.defaults,...e},this}lexer(e,t){return ne.lex(e,t??this.defaults)}parser(e,t){return ie.parse(e,t??this.defaults)}parseMarkdown(e){return(t,n)=>{const s={...n},r={...this.defaults,...s},i=this.onError(!!r.silent,!!r.async);if(!0===this.defaults.async&&!1===s.async)return i(new Error("marked(): The async option was set to true by an extension. Remove async: false from the parse options object to return a Promise."));if(null==t)return i(new Error("marked(): input parameter is undefined or null"));if("string"!=typeof t)return i(new Error("marked(): input parameter is of type "+Object.prototype.toString.call(t)+", string expected"));r.hooks&&(r.hooks.options=r,r.hooks.block=e);const l=r.hooks?r.hooks.provideLexer():e?ne.lex:ne.lexInline,o=r.hooks?r.hooks.provideParser():e?ie.parse:ie.parseInline;if(r.async)return Promise.resolve(r.hooks?r.hooks.preprocess(t):t).then((e=>l(e,r))).then((e=>r.hooks?r.hooks.processAllTokens(e):e)).then((e=>r.walkTokens?Promise.all(this.walkTokens(e,r.walkTokens)).then((()=>e)):e)).then((e=>o(e,r))).then((e=>r.hooks?r.hooks.postprocess(e):e)).catch(i);try{r.hooks&&(t=r.hooks.preprocess(t));let e=l(t,r);r.hooks&&(e=r.hooks.processAllTokens(e)),r.walkTokens&&this.walkTokens(e,r.walkTokens);let n=o(e,r);return r.hooks&&(n=r.hooks.postprocess(n)),n}catch(e){return i(e)}}}onError(e,t){return n=>{if(n.message+="\nPlease report this to https://github.com/markedjs/marked.",e){const e="<p>An error occurred:</p><pre>"+K(n.message+"",!0)+"</pre>";return t?Promise.resolve(e):e}if(t)return Promise.reject(n);throw n}}}const ae=new oe;function ce(e,t){return ae.parse(e,t)}ce.options=ce.setOptions=function(e){return ae.setOptions(e),ce.defaults=ae.defaults,n(ce.defaults),ce},ce.getDefaults=t,ce.defaults=e.defaults,ce.use=function(...e){return ae.use(...e),ce.defaults=ae.defaults,n(ce.defaults),ce},ce.walkTokens=function(e,t){return ae.walkTokens(e,t)},ce.parseInline=ae.parseInline,ce.Parser=ie,ce.parser=ie.parse,ce.Renderer=se,ce.TextRenderer=re,ce.Lexer=ne,ce.lexer=ne.lex,ce.Tokenizer=te,ce.Hooks=le,ce.parse=ce;const he=ce.options,pe=ce.setOptions,ue=ce.use,ge=ce.walkTokens,ke=ce.parseInline,de=ce,fe=ie.parse,xe=ne.lex;e.Hooks=le,e.Lexer=ne,e.Marked=oe,e.Parser=ie,e.Renderer=se,e.TextRenderer=re,e.Tokenizer=te,e.getDefaults=t,e.lexer=xe,e.marked=ce,e.options=he,e.parse=de,e.parseInline=ke,e.parser=fe,e.setOptions=pe,e.use=ue,e.walkTokens=ge}));
+</script>
+
+    <script>
+        // 主题配置对象
+        const themes = {
+            light: {
+                bodyBg: "#f9f9f9",
+                textColor: "#333",
+                primaryColor: "#007bff",
+                codeBg: "#f4f4f4",
+                tableBorder: "#ddd",
+                tableHeaderBg: "#f4f4f4"
+            },
+            dark: {
+                bodyBg: "#2d2d2d",
+                textColor: "#fff",
+                primaryColor: "#4da3ff",
+                codeBg: "#404040",
+                tableBorder: "#555",
+                tableHeaderBg: "#404040"
+            },
+            blue: {
+                bodyBg: "#e3f2fd",
+                textColor: "#1976d2",
+                primaryColor: "#2196f3",
+                codeBg: "#bbdefb",
+                tableBorder: "#90caf9",
+                tableHeaderBg: "#bbdefb"
+            },
+            green: {
+                bodyBg: "#e8f5e9",
+                textColor: "#2e7d32",
+                primaryColor: "#4caf50",
+                codeBg: "#c8e6c9",
+                tableBorder: "#a5d6a7",
+                tableHeaderBg: "#c8e6c9"
+            }
+        };
+
+        let selectedTheme = 'light';
+        let currentModalChartId = null;
+        let currentModalSVG = null;
+        let isPreviewFullscreen = false;
+        let currentFileName = '';
+
+        // 主题选择函数
+        function selectTheme(theme, element) {
+            selectedTheme = theme;
+            document.querySelectorAll('.theme-option').forEach(opt => {
+                opt.classList.remove('selected');
+            });
+            element.classList.add('selected');
+        }
+
+        // 初始化Mermaid配置
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            flowchart: {
+                curve: 'basis',
+                useMaxWidth: true
+            },
+            securityLevel: 'loose'
+        });
+
+        // 插入示例函数
+        function insertExample(type) {
+            const examples = {
+                'basic': `# Markdown 基础示例
+
+## 标题
+这是一段普通文本。
+
+## 列表
+- 无序列表项1
+- 无序列表项2
+- 无序列表项3
+
+## 代码
+\`\`\`javascript
+function hello() {
+    console.log("Hello, World!");
+}
+\`\`\`
+
+## 链接
+[百度](https://www.baidu.com)`,
+
+                'table': `# 表格示例
+
+| 姓名 | 年龄 | 城市 |
+|------|------|------|
+| 张三 | 25   | 北京 |
+| 李四 | 30   | 上海 |
+| 王五 | 28   | 广州 |
+
+## 表格样式说明
+- 使用竖线 | 分隔单元格
+- 第一行是表头
+- 第二行定义对齐方式（默认左对齐）`,
+
+                'flowchart': `# 流程图示例
+
+## 简单流程图
+\`\`\`mermaid
+graph TD
+    A[开始] --> B[处理数据]
+    B --> C{决策}
+    C -->|是| D[执行操作]
+    C -->|否| E[结束]
+    D --> F[保存结果]
+    F --> E
+\`\`\`
+
+## 流程图说明
+- \`graph TD\` 表示从上到下的流程图
+- 方框 \`[]\` 表示普通步骤
+- 菱形 \`{}\` 表示决策/判断
+- 箭头 \`-->\` 表示流程方向`,
+
+                'complex-flowchart': `# 复杂流程图示例
+
+\`\`\`mermaid
+graph TD
+    A[用户登录] --> B{验证身份}
+    B -->|成功| C[加载主界面]
+    B -->|失败| D[显示错误信息]
+    C --> E[用户操作]
+    E --> F{操作类型}
+    F -->|查询| G[执行查询]
+    F -->|修改| H[执行修改]
+    F -->|删除| I[执行删除]
+    G --> J[显示结果]
+    H --> K[更新数据库]
+    I --> L[确认删除]
+    L -->|确认| M[执行删除]
+    L -->|取消| E
+    M --> J
+    K --> J
+    J --> N[记录日志]
+    N --> O[返回主界面]
+    O --> E
+    D --> P[重试登录]
+    P --> A
+    
+    style A fill:#9f9,stroke:#333,stroke-width:2px
+    style B fill:#ccf,stroke:#333,stroke-width:2px
+    style C fill:#f9f,stroke:#333,stroke-width:2px
+\`\`\``,
+
+                'gantt': `# 甘特图示例
+
+\`\`\`mermaid
+gantt
+    title 项目开发计划
+    dateFormat YYYY-MM-DD
+    
+    section 设计阶段
+    需求分析     :done,    des1, 2024-01-01, 7d
+    原型设计     :active,  des2, after des1, 5d
+    UI设计       :         des3, after des2, 5d
+    
+    section 开发阶段
+    前端开发     :         dev1, after des3, 10d
+    后端开发     :         dev2, after des3, 12d
+    数据库设计   :         dev3, after des2, 5d
+    
+    section 测试阶段
+    单元测试     :         test1, after dev1, 5d
+    集成测试     :         test2, after dev2, 7d
+    用户验收测试 :         test3, after test2, 5d
+\`\`\``,
+
+                'class-diagram': `# 类图示例
+
+\`\`\`mermaid
+classDiagram
+    class User {
+        +String username
+        +String email
+        +String password
+        +register()
+        +login()
+        +logout()
+    }
+    
+    class Admin {
+        +manageUsers()
+        +viewLogs()
+    }
+    
+    class Post {
+        +String title
+        +String content
+        +User author
+        +Date createdAt
+        +publish()
+        +edit()
+        +delete()
+    }
+    
+    class Comment {
+        +String content
+        +User author
+        +Post post
+        +addComment()
+        +deleteComment()
+    }
+    
+    User <|-- Admin
+    User "1" --> "0..*" Post
+    User "1" --> "0..*" Comment
+    Post "1" --> "0..*" Comment
+\`\`\``,
+                
+                'code-highlight': `# 代码高亮示例
+
+## JavaScript 代码
+\`\`\`javascript
+// 计算斐波那契数列
+function fibonacci(n) {
+    if (n <= 1) return n;
+    return fibonacci(n - 1) + fibonacci(n - 2);
+}
+
+// 使用示例
+console.log(fibonacci(10)); // 输出: 55
+\`\`\`
+
+## Python 代码
+\`\`\`python
+def quick_sort(arr):
+    if len(arr) <= 1:
+        return arr
+    pivot = arr[len(arr) // 2]
+    left = [x for x in arr if x < pivot]
+    middle = [x for x in arr if x == pivot]
+    right = [x for x in arr if x > pivot]
+    return quick_sort(left) + middle + quick_sort(right)
+
+# 使用示例
+numbers = [3, 6, 8, 10, 1, 2, 1]
+sorted_numbers = quick_sort(numbers)
+print(sorted_numbers)
+\`\`\`
+
+## HTML/CSS 代码
+\`\`\`html
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1>Hello World</h1>
+        </div>
+    </div>
+</body>
+</html>
+\`\`\``,
+                
+                'math-formula': `# 数学公式示例
+
+## 行内公式
+这是一个行内公式：$E = mc^2$，表示质能等价关系。
+
+另一个行内公式：二次方程 $ax^2 + bx + c = 0$ 的解为 $x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$。
+
+## 行间公式
+### 勾股定理
+$$a^2 + b^2 = c^2$$
+
+### 欧拉公式
+$$e^{i\\pi} + 1 = 0$$
+
+### 微积分公式
+$$\\frac{d}{dx} \\int_{a}^{x} f(t) \\, dt = f(x)$$
+
+### 傅里叶变换
+$$\\hat{f}(\\xi) = \\int_{-\\infty}^{\\infty} f(x) e^{-2\\pi i x \\xi} \\, dx$$
+
+### 矩阵运算
+$$
+\\begin{bmatrix}
+1 & 2 & 3 \\\\
+4 & 5 & 6 \\\\
+7 & 8 & 9
+\\end{bmatrix}
+\\times
+\\begin{bmatrix}
+x \\\\ y \\\\ z
+\\end{bmatrix}
+=
+\\begin{bmatrix}
+1x + 2y + 3z \\\\
+4x + 5y + 6z \\\\
+7x + 8y + 9z
+\\end{bmatrix}
+$$
+
+### 概率公式
+$$P(A \\mid B) = \\frac{P(B \\mid A) \\, P(A)}{P(B)}$$
+
+## 混合示例
+在物理学中，薛定谔方程可以表示为：
+
+$$i\\hbar\\frac{\\partial}{\\partial t} \\Psi(\\mathbf{r}, t) = \\left[ -\\frac{\\hbar^2}{2m}\\nabla^2 + V(\\mathbf{r}, t) \\right] \\Psi(\\mathbf{r}, t)$$
+
+其中 $\\Psi$ 是波函数，$\\hbar$ 是约化普朗克常数。`
+            };
+            
+            document.getElementById('markdownInput').value = examples[type];
+        }
+
+        // 清空所有内容
+        function clearAll() {
+            if (confirm('确定要清空所有内容吗？')) {
+                document.getElementById('markdownInput').value = '';
+                document.getElementById('htmlOutput').value = '';
+                document.getElementById('htmlTitle').value = '';
+                document.getElementById('htmlPreview').srcdoc = '';
+                document.getElementById('includeTitle').checked = true;
+                clearFileInfo();
+            }
+        }
+
+        // 清除文件信息
+        function clearFileInfo() {
+            document.getElementById('fileInfo').classList.remove('active');
+            document.getElementById('fileName').textContent = '';
+            document.getElementById('fileSize').textContent = '';
+            currentFileName = '';
+        }
+
+        // HTML转义函数
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 文件拖放功能
+        function setupFileDragDrop() {
+            const fileDropArea = document.getElementById('fileDropArea');
+            const fileInput = document.getElementById('fileInput');
+            const fileInfo = document.getElementById('fileInfo');
+            
+            // 点击选择文件
+            fileDropArea.addEventListener('click', (e) => {
+                if (e.target !== fileInput) {
+                    fileInput.click();
+                }
+            });
+            
+            // 文件选择变化
+            fileInput.addEventListener('change', (e) => {
+                if (fileInput.files.length > 0) {
+                    handleFile(fileInput.files[0]);
+                }
+            });
+            
+            // 拖放事件
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                fileDropArea.addEventListener(eventName, preventDefaults, false);
+            });
+            
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            
+            // 拖放视觉效果
+            ['dragenter', 'dragover'].forEach(eventName => {
+                fileDropArea.addEventListener(eventName, highlight, false);
+            });
+            
+            ['dragleave', 'drop'].forEach(eventName => {
+                fileDropArea.addEventListener(eventName, unhighlight, false);
+            });
+            
+            function highlight() {
+                fileDropArea.classList.add('dragover');
+            }
+            
+            function unhighlight() {
+                fileDropArea.classList.remove('dragover');
+            }
+            
+            // 处理文件放置
+            fileDropArea.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                
+                if (files.length > 0) {
+                    handleFile(files[0]);
+                }
+            });
+        }
+        
+        // 处理文件
+        function handleFile(file) {
+            // 检查文件类型
+            const validTypes = ['text/markdown', 'text/plain', 'application/octet-stream'];
+            const validExtensions = ['.md', '.markdown', '.txt'];
+            const fileName = file.name.toLowerCase();
+            
+            const hasValidExtension = validExtensions.some(ext => fileName.endsWith(ext));
+            const isValidType = validTypes.includes(file.type) || hasValidExtension;
+            
+            if (!isValidType) {
+                alert('请选择Markdown文件 (.md, .markdown, .txt)');
+                return;
+            }
+            
+            // 显示文件信息
+            currentFileName = file.name;
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = formatFileSize(file.size);
+            document.getElementById('fileInfo').classList.add('active');
+            
+            // 读取文件内容
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const content = e.target.result;
+                document.getElementById('markdownInput').value = content;
+                
+                // 自动更新标题（使用文件名）
+                const title = file.name.replace(/\.[^/.]+$/, ""); // 移除扩展名
+                document.getElementById('htmlTitle').value = title;
+                
+                // 自动转换
+                setTimeout(() => {
+                    convertMarkdown();
+                }, 100);
+            };
+            
+            reader.onerror = function() {
+                alert('读取文件时发生错误');
+            };
+            
+            reader.readAsText(file, 'UTF-8');
+        }
+        
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // 导出Mermaid图表为PNG
+        function exportMermaidPNG(chartId) {
+            const chartElement = document.getElementById(chartId);
+            if (!chartElement) return;
+            
+            const svgElement = chartElement.querySelector('svg');
+            if (!svgElement) {
+                alert('图表尚未渲染完成，请稍后再试。');
+                return;
+            }
+            
+            const clonedSvg = svgElement.cloneNode(true);
+            const bbox = svgElement.getBBox();
+            const width = bbox.width;
+            const height = bbox.height;
+            
+            clonedSvg.setAttribute('width', width);
+            clonedSvg.setAttribute('height', height);
+            clonedSvg.setAttribute('viewBox', `${bbox.x} ${bbox.y} ${width} ${height}`);
+            
+            const serializer = new XMLSerializer();
+            const svgString = serializer.serializeToString(clonedSvg);
+            
+            const img = new Image();
+            img.onload = function() {
+                const scale = 2;
+                const canvas = document.createElement('canvas');
+                canvas.width = width * scale;
+                canvas.height = height * scale;
+                const ctx = canvas.getContext('2d');
+                
+                ctx.fillStyle = 'white';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, width * scale, height * scale);
+                
+                const pngUrl = canvas.toDataURL('image/png');
+                const link = document.getElementById('downloadLink');
+                link.href = pngUrl;
+                link.download = `mermaid-chart-${chartId}-2x.png`;
+                link.click();
+            };
+            
+            const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+            img.src = url;
+        }
+
+        // 导出Mermaid图表为SVG
+        function exportMermaidSVG(chartId) {
+            const chartElement = document.getElementById(chartId);
+            if (!chartElement) return;
+            
+            const svgElement = chartElement.querySelector('svg');
+            if (!svgElement) {
+                alert('图表尚未渲染完成，请稍后再试。');
+                return;
+            }
+            
+            const clonedSvg = svgElement.cloneNode(true);
+            clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+            clonedSvg.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+            
+            const serializer = new XMLSerializer();
+            let svgString = serializer.serializeToString(clonedSvg);
+            svgString = '<?xml version="1.0" encoding="UTF-8"?>\n' + svgString;
+            
+            const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.getElementById('downloadLink');
+            link.href = url;
+            link.download = `mermaid-chart-${chartId}.svg`;
+            link.click();
+            
+            setTimeout(() => URL.revokeObjectURL(url), 100);
+        }
+
+        // 打开模态框显示放大的图表
+        function showMermaidModal(chartId) {
+            const chartElement = document.getElementById(chartId);
+            if (!chartElement) return;
+            
+            const svgElement = chartElement.querySelector('svg');
+            if (!svgElement) {
+                alert('图表尚未渲染完成，请稍后再试。');
+                return;
+            }
+            
+            const clonedSvg = svgElement.cloneNode(true);
+            currentModalSVG = clonedSvg;
+            
+            const bbox = svgElement.getBBox();
+            const originalWidth = bbox.width;
+            const originalHeight = bbox.height;
+            
+            const modalChartContainer = document.getElementById('modalChartContainer');
+            modalChartContainer.innerHTML = '';
+            
+            clonedSvg.setAttribute('data-original-width', originalWidth);
+            clonedSvg.setAttribute('data-original-height', originalHeight);
+            modalChartContainer.appendChild(clonedSvg);
+            
+            document.getElementById('modalTitle').textContent = `图表: ${chartId}`;
+            currentModalChartId = chartId;
+            
+            const zoomSlider = document.getElementById('zoomSlider');
+            const zoomValue = document.getElementById('zoomValue');
+            zoomSlider.value = 1;
+            zoomValue.textContent = '1x';
+            
+            zoomSlider.oninput = function() {
+                const scale = parseFloat(this.value);
+                zoomValue.textContent = scale.toFixed(1) + 'x';
+                modalChartContainer.style.transform = `scale(${scale})`;
+                
+                const scaledWidth = originalWidth * scale;
+                const scaledHeight = originalHeight * scale;
+                modalChartContainer.style.width = `${scaledWidth}px`;
+                modalChartContainer.style.height = `${scaledHeight}px`;
+            };
+            
+            zoomSlider.oninput();
+            
+            document.getElementById('mermaidModal').style.display = 'block';
+            document.body.style.overflow = 'hidden';
+        }
+
+        // 关闭模态框
+        function closeModal() {
+            const modal = document.getElementById('mermaidModal');
+            modal.style.display = 'none';
+            document.body.style.overflow = 'auto';
+            currentModalChartId = null;
+            currentModalSVG = null;
+        }
+
+        // 导出当前模态框中的图表为SVG
+        function exportCurrentSVG() {
+            if (!currentModalSVG) return;
+            
+            const clonedSvg = currentModalSVG.cloneNode(true);
+            clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+            clonedSvg.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+            
+            const serializer = new XMLSerializer();
+            let svgString = serializer.serializeToString(clonedSvg);
+            svgString = '<?xml version="1.0" encoding="UTF-8"?>\n' + svgString;
+            
+            const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.getElementById('downloadLink');
+            link.href = url;
+            link.download = `mermaid-chart-${currentModalChartId}-large.svg`;
+            link.click();
+            
+            setTimeout(() => URL.revokeObjectURL(url), 100);
+        }
+
+        // 导出当前模态框中的图表为PNG
+        function exportCurrentPNG() {
+            if (!currentModalSVG) return;
+            
+            const clonedSvg = currentModalSVG.cloneNode(true);
+            const originalWidth = parseFloat(clonedSvg.getAttribute('data-original-width') || clonedSvg.getBBox().width);
+            const originalHeight = parseFloat(clonedSvg.getAttribute('data-original-height') || clonedSvg.getBBox().height);
+            
+            clonedSvg.setAttribute('width', originalWidth);
+            clonedSvg.setAttribute('height', originalHeight);
+            
+            const serializer = new XMLSerializer();
+            const svgString = serializer.serializeToString(clonedSvg);
+            
+            const img = new Image();
+            img.onload = function() {
+                const scale = 2;
+                const canvas = document.createElement('canvas');
+                canvas.width = originalWidth * scale;
+                canvas.height = originalHeight * scale;
+                const ctx = canvas.getContext('2d');
+                
+                ctx.fillStyle = 'white';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, originalWidth * scale, originalHeight * scale);
+                
+                const pngUrl = canvas.toDataURL('image/png');
+                const link = document.getElementById('downloadLink');
+                link.href = pngUrl;
+                link.download = `mermaid-chart-${currentModalChartId}-large-2x.png`;
+                link.click();
+            };
+            
+            const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+            img.src = url;
+        }
+
+        // 点击模态框背景关闭
+        window.onclick = function(event) {
+            const modal = document.getElementById('mermaidModal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        }
+
+        // 添加图表操作按钮
+        function addMermaidActions(chartId) {
+            const chartElement = document.getElementById(chartId);
+            if (!chartElement) return;
+            
+            if (chartElement.querySelector('.mermaid-actions')) {
+                return;
+            }
+            
+            const actionsDiv = document.createElement('div');
+            actionsDiv.className = 'mermaid-actions';
+            
+            const zoomBtn = document.createElement('button');
+            zoomBtn.className = 'mermaid-btn';
+            zoomBtn.title = '放大查看';
+            zoomBtn.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white">
+                    <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                    <path d="M12 10h-2v2H9v-2H7V9h2V7h1v2h2v1z"/>
+                </svg>
+            `;
+            zoomBtn.onclick = () => showMermaidModal(chartId);
+            
+            const svgBtn = document.createElement('button');
+            svgBtn.className = 'mermaid-btn';
+            svgBtn.title = '导出SVG';
+            svgBtn.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white">
+                    <path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2v9.67z"/>
+                </svg>
+                SVG
+            `;
+            svgBtn.onclick = () => exportMermaidSVG(chartId);
+            
+            const pngBtn = document.createElement('button');
+            pngBtn.className = 'mermaid-btn';
+            pngBtn.title = '导出PNG';
+            pngBtn.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white">
+                    <path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2v9.67z"/>
+                </svg>
+                PNG
+            `;
+            pngBtn.onclick = () => exportMermaidPNG(chartId);
+            
+            actionsDiv.appendChild(zoomBtn);
+            actionsDiv.appendChild(svgBtn);
+            actionsDiv.appendChild(pngBtn);
+            chartElement.appendChild(actionsDiv);
+        }
+
+		// 处理数学公式（修复：避免将 [普通文本] 中的 ]( 误识别为公式）
+		function protectMathFormulas(markdown) {
+			const mathBlocks = [];
+			let mathIndex = 0;
+
+			// 1. 处理行间公式：$$ ... $$ 和 \[ ... \]
+			let processed = markdown.replace(/(\$\$|\\\[)([\s\S]*?)(\$\$|\\\])/g, (match, start, content, end) => {
+				const id = `math-display-${mathIndex++}`;
+				mathBlocks.push({
+					id,
+					type: 'display',
+					content: content.trim()
+				});
+				return `\n\n<!-- MATH_DISPLAY_PLACEHOLDER_${id} -->\n\n`;
+			});
+
+			// 2. 处理行内公式：$ ... $ 或 \( ... \)
+			//    - 要求 $ 或 \( 前面不能是反斜杠（避免转义），且后面不能是空格
+			//    - 公式内容不能包含换行
+			//    - 结束符必须与开始符匹配，且前面不能是反斜杠
+			//    - 使用负向前瞻避免匹配到 [xxx] 中的 "(xxx)"
+			processed = processed.replace(/(?<!\\)(\$|\\\()([^\$\n\\]+?)(?<!\\)(\2)/g, (match, start, content, end) => {
+				// 额外检查：如果 start 是 $，但 content 中包含空格或看起来不像公式，则跳过
+				// 简单启发：如果内容长度 > 50 且不含任何数学符号，则可能是误匹配，跳过
+				const isLikelyMath = /[\\^_{}&#%]|[a-z]\^|\d[\+\-\*\/=]|[∫∑∏√∞]/.test(content);
+				if (start === '$' && !isLikelyMath && content.length > 20) {
+					return match; // 保留原样
+				}
+				const id = `math-inline-${mathIndex++}`;
+				mathBlocks.push({
+					id,
+					type: 'inline',
+					content: content.trim()
+				});
+				return `<!-- MATH_INLINE_PLACEHOLDER_${id} -->`;
+			});
+
+			return { processed, mathBlocks };
+		}
+
+        // 恢复数学公式
+        function restoreMathFormulas(html, mathBlocks) {
+            let restored = html;
+            
+            mathBlocks.forEach(block => {
+                if (block.type === 'display') {
+                    restored = restored.replace(
+                        `<!-- MATH_DISPLAY_PLACEHOLDER_${block.id} -->`,
+                        `$$${block.content}$$`
+                    );
+                } else {
+                    restored = restored.replace(
+                        `<!-- MATH_INLINE_PLACEHOLDER_${block.id} -->`,
+                        `$${block.content}$`
+                    );
+                }
+            });
+            
+            return restored;
+        }
+
+        // 处理代码块，添加语言标识和复制按钮
+        function processCodeBlocks(html) {
+            // 匹配代码块
+            const codeBlockRegex = /<pre><code(?:\s+class="language-([^"]+)")?>([\s\S]*?)<\/code><\/pre>/g;
+            
+            return html.replace(codeBlockRegex, (match, lang, code) => {
+                const language = lang || 'text';
+                // 不要转义代码内容！highlight.js需要原始代码
+                const escapedCode = code; // 直接使用，不要转义
+                const languageLabel = language === 'text' ? 'Code' : language.charAt(0).toUpperCase() + language.slice(1);
+                
+                return `
+<div class="code-block-container">
+    <div class="code-header">
+        <span class="language-label">${languageLabel}</span>
+        <button class="copy-code-btn" onclick="copyCodeBlock(this)">复制代码</button>
+    </div>
+    <pre><code class="language-${language} hljs">${escapedCode}</code></pre>
+</div>
+`;
+            });
+        }
+
+        // 复制代码块函数（用于生成的HTML中）
+        function copyCodeBlock(button) {
+            const codeContainer = button.closest('.code-block-container');
+            const codeElement = codeContainer.querySelector('code');
+            const codeText = codeElement.textContent;
+            
+            navigator.clipboard.writeText(codeText)
+                .then(() => {
+                    const originalText = button.textContent;
+                    button.textContent = '已复制!';
+                    button.classList.add('copied');
+                    
+                    setTimeout(() => {
+                        button.textContent = originalText;
+                        button.classList.remove('copied');
+                    }, 2000);
+                })
+                .catch(err => {
+                    console.error('复制失败:', err);
+                    button.textContent = '复制失败';
+                    
+                    setTimeout(() => {
+                        button.textContent = '复制代码';
+                    }, 2000);
+                });
+        }
+
+        // 加载指示器控制
+        function showLoading() {
+            document.getElementById('loadingIndicator').style.display = 'flex';
+        }
+        
+        function hideLoading() {
+            document.getElementById('loadingIndicator').style.display = 'none';
+        }
+
+        // PDF选项显示/隐藏
+        function showPdfOptions() {
+            if (!document.getElementById('htmlOutput').value) {
+                alert('请先转换Markdown内容并生成预览！');
+                return;
+            }
+            document.getElementById('pdfOptions').style.display = 'block';
+        }
+        
+        function hidePdfOptions() {
+            document.getElementById('pdfOptions').style.display = 'none';
+        }
+
+		// 显示长图选项面板
+		function showLongImageOptions() {
+			const iframe = document.getElementById('htmlPreview');
+			if (!iframe.contentDocument || !iframe.contentDocument.body) {
+				alert('请先转换并预览内容');
+				return;
+			}
+			document.getElementById('longImageOptions').style.display = 'block';
+		}
+
+		// 隐藏长图选项面板
+		function hideLongImageOptions() {
+			document.getElementById('longImageOptions').style.display = 'none';
+		}
+
+		// 监听模式切换，显示/隐藏自定义宽度输入框
+		function initLongImageModeToggle() {
+			const modeSelect = document.getElementById('longImageMode');
+			const customGroup = document.getElementById('customWidthGroup');
+			if (!modeSelect) return;
+			modeSelect.addEventListener('change', function() {
+				customGroup.style.display = this.value === 'custom' ? 'block' : 'none';
+			});
+		}
+
+		// 确认导出长图（根据用户选择执行）
+		async function confirmExportLongImage() {
+			hideLongImageOptions();  // 关闭选项面板
+			const mode = document.getElementById('longImageMode').value;
+			let customWidth = null;
+			if (mode === 'custom') {
+				customWidth = parseInt(document.getElementById('customWidth').value);
+				if (isNaN(customWidth) || customWidth < 100) {
+					alert('请输入有效的宽度（≥100px）');
+					return;
+				}
+			}
+			await exportLongImageWithMode(mode, customWidth);
+		}
+		
+		// 导出长图按钮回调（先显示选项面板）
+		async function exportLongImage() {
+			showLongImageOptions();
+		}
+
+		// 临时设置 iframe 内部内容页面宽度（仅影响截图时）
+		function setIframeContentWidth(width) {
+			const iframe = document.getElementById('htmlPreview');
+			const doc = iframe.contentDocument;
+			if (!doc) return;
+			
+			const htmlElem = doc.documentElement;
+			const bodyElem = doc.body;
+			
+			// 保存原始样式（用于恢复）
+			if (!doc._originalHtmlWidth) {
+				doc._originalHtmlWidth = htmlElem.style.width;
+				doc._originalBodyWidth = bodyElem.style.width;
+				doc._originalBodyMargin = bodyElem.style.margin;
+			}
+			
+			htmlElem.style.width = width + 'px';
+			bodyElem.style.width = width + 'px';
+			bodyElem.style.margin = '0 auto';   // 居中显示
+			// 强制重排
+			void bodyElem.offsetHeight;
+		}
+
+		// 恢复 iframe 内部页面原始宽度
+		function restoreIframeContentWidth() {
+			const iframe = document.getElementById('htmlPreview');
+			const doc = iframe.contentDocument;
+			if (!doc || !doc._originalHtmlWidth) return;
+			
+			const htmlElem = doc.documentElement;
+			const bodyElem = doc.body;
+			
+			htmlElem.style.width = doc._originalHtmlWidth || '';
+			bodyElem.style.width = doc._originalBodyWidth || '';
+			bodyElem.style.margin = doc._originalBodyMargin || '';
+			
+			delete doc._originalHtmlWidth;
+			delete doc._originalBodyWidth;
+			delete doc._originalBodyMargin;
+			
+			void bodyElem.offsetHeight;
+		}
+
+		// 核心导出函数，支持模式选择
+		async function exportLongImageWithMode(mode, customWidth) {
+			const iframe = document.getElementById('htmlPreview');
+			const iframeDoc = iframe.contentDocument;
+			if (!iframeDoc || !iframeDoc.body) {
+				alert('请先转换并预览内容');
+				return;
+			}
+
+			// 修改 loading 提示
+			const loadingDiv = document.getElementById('loadingIndicator');
+			const originalMsg = loadingDiv.querySelector('div:last-child')?.innerHTML || '正在生成PDF，请稍候...';
+			const msgSpan = loadingDiv.querySelector('div:last-child');
+			if (msgSpan) msgSpan.innerHTML = '正在生成长图，请稍候...';
+			showLoading();
+
+			try {
+				// 1. 如果是自定义宽度模式，临时修改 iframe 内部页面宽度
+				if (mode === 'custom' && customWidth) {
+					setIframeContentWidth(customWidth);
+					await new Promise(r => setTimeout(r, 300)); // 等待重排
+				}
+
+				// 2. 重新渲染数学公式
+				if (typeof renderMathInElement === 'function') {
+					renderMathInElement(iframeDoc.body, {
+						delimiters: [
+							{left: '$$', right: '$$', display: true},
+							{left: '$', right: '$', display: false},
+							{left: '\\[', right: '\\]', display: true},
+							{left: '\\(', right: '\\)', display: false}
+						],
+						throwOnError: false
+					});
+				}
+				await new Promise(r => setTimeout(r, 200));
+
+				// 强制重排
+				void iframeDoc.body.offsetHeight;
+
+				// 3. 截图
+				const canvas = await html2canvas(iframeDoc.body, {
+					scale: 2,
+					useCORS: true,
+					allowTaint: false,
+					logging: false,
+					backgroundColor: themes[selectedTheme].bodyBg || '#ffffff',
+					onclone: (clonedDoc) => {
+						const style = clonedDoc.createElement('style');
+						style.textContent = `
+							body { margin: 0; padding: 20px; background: ${themes[selectedTheme].bodyBg || '#fff'}; }
+							.mermaid svg { max-width: 100%; height: auto; }
+						`;
+						clonedDoc.head.appendChild(style);
+					}
+				});
+
+				// 4. 恢复原始宽度
+				if (mode === 'custom') {
+					restoreIframeContentWidth();
+				}
+
+				// 5. 下载长图
+				let title = document.getElementById('htmlTitle').value.trim();
+				if (!title) title = '文档预览';
+				const fileName = `${title.replace(/[<>:"/\\|?*]/g, '_')}_长图.png`;
+				const link = document.createElement('a');
+				link.download = fileName;
+				link.href = canvas.toDataURL('image/png');
+				link.click();
+
+			} catch (error) {
+				console.error('导出长图失败:', error);
+				alert('导出长图失败: ' + error.message);
+				// 异常时也要恢复宽度
+				if (mode === 'custom') restoreIframeContentWidth();
+			} finally {
+				hideLoading();
+				if (msgSpan) msgSpan.innerHTML = originalMsg;
+			}
+		}
+		
+		// 生成PDF
+        async function generatePDF() {
+            const pdfType = document.getElementById('pdfType').value;
+            const pageSize = document.getElementById('pageSize').value;
+            const orientation = document.getElementById('pageOrientation').value;
+            const margin = parseInt(document.getElementById('pageMargin').value);
+            const title = document.getElementById('htmlTitle').value || '生成的文档';
+            const fileName = `${title.replace(/[<>:"/\\|?*]/g, '_')}.pdf`;
+            
+            showLoading();
+            hidePdfOptions();
+            
+            try {
+                if (pdfType === 'text') {
+                    // 文字版PDF - 使用浏览器打印功能
+                    await generateTextPDF(title);
+                } else {
+                    // 图片版PDF - 使用html2canvas
+                    await generateImagePDF(fileName, pageSize, orientation, margin);
+                }
+            } catch (error) {
+                console.error('PDF生成错误:', error);
+                alert('PDF生成失败：' + error.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        // 生成文字版PDF（使用浏览器打印）
+        function generateTextPDF(title) {
+            return new Promise((resolve, reject) => {
+                const iframe = document.getElementById('htmlPreview');
+                if (!iframe.contentWindow) {
+                    reject(new Error('预览内容不存在'));
+                    return;
+                }
+                
+                // 触发浏览器打印
+                setTimeout(() => {
+                    try {
+                        iframe.contentWindow.focus();
+                        iframe.contentWindow.print();
+                        resolve();
+                    } catch (error) {
+                        // 如果打印失败，尝试使用iframe的document进行打印
+                        try {
+                            const printWindow = window.open('', '_blank');
+                            printWindow.document.write(`
+                                <!DOCTYPE html>
+                                <html>
+                                <head>
+                                    <title>${title}</title>
+                                    <style>
+                                        @media print {
+                                            body { 
+                                                margin: 0;
+                                                padding: 20px;
+                                                font-family: Arial, sans-serif;
+                                                line-height: 1.6;
+                                            }
+                                            .mermaid { 
+                                                max-width: 100% !important; 
+                                                page-break-inside: avoid;
+                                            }
+                                            pre { 
+                                                white-space: pre-wrap;
+                                                word-wrap: break-word;
+                                                page-break-inside: avoid;
+                                            }
+                                            table { 
+                                                width: 100%; 
+                                                page-break-inside: avoid;
+                                            }
+                                            h1, h2, h3, h4 { 
+                                                page-break-after: avoid;
+                                            }
+                                        }
+                                    </style>
+                                </head>
+                                <body>
+                                    ${iframe.contentDocument.body.innerHTML}
+                                </body>
+                                </html>
+                            `);
+                            printWindow.document.close();
+                            setTimeout(() => {
+                                printWindow.print();
+                                resolve();
+                            }, 500);
+                        } catch (printError) {
+                            reject(printError);
+                        }
+                    }
+                }, 100);
+            });
+        }
+
+        // 生成图片版PDF
+		async function generateImagePDF(fileName, pageSize, orientation, margin) {
+			return new Promise(async (resolve, reject) => {
+				const iframe = document.getElementById('htmlPreview');
+				const iframeDoc = iframe.contentDocument;
+				
+				if (!iframeDoc) {
+					reject(new Error('无法访问预览内容'));
+					return;
+				}
+				
+				// 1. 等待一小段时间，确保iframe内容完全加载
+				await new Promise(resolve => setTimeout(resolve, 300));
+				
+				// 2. 重新渲染数学公式（确保公式正确渲染）
+				try {
+					if (typeof renderMathInElement === 'function') {
+						renderMathInElement(iframeDoc.body, {
+							delimiters: [
+								{left: '$$', right: '$$', display: true},
+								{left: '$', right: '$', display: false},
+								{left: '\\[', right: '\\]', display: true},
+								{left: '\\(', right: '\\)', display: false}
+							],
+							throwOnError: false,
+							strict: false
+						});
+					}
+				} catch (e) {
+					console.warn('重新渲染数学公式失败:', e);
+				}
+				
+				// 3. 给KaTeX一点时间渲染（因为字体已预加载，所以时间很短）
+				await new Promise(resolve => setTimeout(resolve, 200));
+				
+				// 4. 强制重排和重绘
+				await forceReflow(iframeDoc.body);
+				
+				// 5. 设置html2canvas配置
+				const options = {
+					scale: 2,
+					useCORS: true,
+					allowTaint: true,
+					logging: false,
+					backgroundColor: themes[selectedTheme].bodyBg,
+					imageTimeout: 15000,
+					removeContainer: true,
+					onclone: function(clonedDoc) {
+						// 在克隆的文档中确保KaTeX样式正确
+						applyKaTeXStyles(clonedDoc);
+					}
+				};
+                
+                try {
+                    // 5. 截图
+                    const canvas = await html2canvas(iframeDoc.body, options);
+                    
+                    // 6. 创建PDF
+                    const { jsPDF } = window.jspdf;
+                    
+                    // 设置页面尺寸
+                    const pageSizes = {
+                        a4: { width: 210, height: 297 },
+                        letter: { width: 215.9, height: 279.4 },
+                        legal: { width: 215.9, height: 355.6 }
+                    };
+                    
+                    const size = pageSizes[pageSize] || pageSizes.a4;
+                    const pdf = new jsPDF({
+                        orientation: orientation,
+                        unit: 'mm',
+                        format: [size.width, size.height]
+                    });
+                    
+                    const contentWidth = size.width - (margin * 2);
+                    const imgWidth = contentWidth;
+                    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                    
+                    let heightLeft = imgHeight;
+                    let position = 0;
+                    
+                    // 第一页
+                    pdf.addImage(canvas, 'PNG', margin, position + margin, imgWidth, imgHeight);
+                    heightLeft -= (size.height - margin * 2);
+                    
+                    // 如果内容超过一页，添加更多页
+                    while (heightLeft > 0) {
+                        position = heightLeft - imgHeight;
+                        pdf.addPage();
+                        pdf.addImage(canvas, 'PNG', margin, position + margin, imgWidth, imgHeight);
+                        heightLeft -= (size.height - margin * 2);
+                    }
+                    
+                    // 保存PDF
+                    pdf.save(fileName);
+                    resolve();
+                } catch (error) {
+                    console.error('PDF生成错误:', error);
+                    
+                    // 如果失败，尝试使用备选方案（等待更长时间）
+                    try {
+                        console.log('尝试备选方案...');
+                        await new Promise(resolve => setTimeout(resolve, 2000));
+                        const canvas = await html2canvas(iframeDoc.body, {
+                            ...options,
+                            scale: 3, // 使用更高的分辨率
+                            useCORS: true,
+                            allowTaint: true
+                        });
+                        
+                        const { jsPDF } = window.jspdf;
+                        const size = pageSizes[pageSize] || pageSizes.a4;
+                        const pdf = new jsPDF({
+                            orientation: orientation,
+                            unit: 'mm',
+                            format: [size.width, size.height]
+                        });
+                        
+                        const contentWidth = size.width - (margin * 2);
+                        const imgWidth = contentWidth;
+                        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                        
+                        pdf.addImage(canvas, 'PNG', margin, margin, imgWidth, imgHeight);
+                        pdf.save(fileName);
+                        resolve();
+                    } catch (retryError) {
+                        reject(retryError);
+                    }
+                }
+            });
+        }
+
+        // 等待KaTeX字体加载完成
+        function waitForKaTeXFonts(doc) {
+            return new Promise((resolve) => {
+                // 检查文档中是否有KaTeX元素
+                const katexElements = doc.querySelectorAll('.katex, .katex-display, [class*="katex-"]');
+                
+                if (katexElements.length === 0) {
+                    resolve();
+                    return;
+                }
+                
+                // 等待字体加载
+                if (doc.fonts && doc.fonts.ready) {
+                    doc.fonts.ready.then(() => {
+                        // 额外等待时间确保字体完全应用
+                        setTimeout(resolve, 500);
+                    }).catch(() => {
+                        // 字体API不可用，等待固定时间
+                        setTimeout(resolve, 1000);
+                    });
+                } else {
+                    // 字体API不可用，等待固定时间
+                    setTimeout(resolve, 1000);
+                }
+                
+                // 设置超时
+                setTimeout(resolve, 3000);
+            });
+        }
+
+        // 强制重排和重绘
+        function forceReflow(element) {
+            return new Promise((resolve) => {
+                // 强制触发重排
+                void element.offsetHeight;
+                
+                // 强制触发重绘
+                const originalDisplay = element.style.display;
+                element.style.display = 'none';
+                void element.offsetHeight;
+                element.style.display = originalDisplay;
+                void element.offsetHeight;
+                
+                setTimeout(resolve, 100);
+            });
+        }
+
+		// 应用KaTeX样式到克隆的文档
+		function applyKaTeXStyles(clonedDoc) {
+			// 确保KaTeX CSS已加载
+			const katexLinks = clonedDoc.querySelectorAll('link[href*="katex"]');
+			if (katexLinks.length === 0) {
+				// 如果没有找到KaTeX CSS链接，手动添加
+				const link = clonedDoc.createElement('link');
+				link.rel = 'stylesheet';
+				link.href = 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css';
+				clonedDoc.head.appendChild(link);
+			}
+			
+			// 为所有KaTeX元素添加样式
+			const katexElements = clonedDoc.querySelectorAll('.katex, .katex-display, [class*="katex-"]');
+			katexElements.forEach(el => {
+				// 确保有正确的字体回退
+				if (!el.style.fontFamily) {
+					el.style.fontFamily = "'KaTeX_Main', 'Times New Roman', serif";
+				}
+				
+				// 确保显示属性正确
+				if (el.classList.contains('katex-display')) {
+					el.style.display = 'block';
+					el.style.textAlign = 'center';
+					el.style.margin = '1em 0';
+					el.style.overflow = 'auto hidden';
+					el.style.padding = '10px';
+					el.style.backgroundColor = '#f8f9fa';
+					el.style.borderRadius = '5px';
+				}
+			});
+			
+			// 重新渲染数学公式
+			if (typeof renderMathInElement === 'function') {
+				try {
+					// 重新渲染之前先等一小会儿
+					setTimeout(() => {
+						try {
+							renderMathInElement(clonedDoc.body, {
+								delimiters: [
+									{left: '$$', right: '$$', display: true},
+									{left: '$', right: '$', display: false},
+									{left: '\\[', right: '\\]', display: true},
+									{left: '\\(', right: '\\)', display: false}
+								],
+								throwOnError: false,
+								strict: false
+							});
+						} catch (e) {
+							console.warn('克隆文档中重新渲染数学公式失败:', e);
+						}
+					}, 100);
+				} catch (e) {
+					console.warn('设置数学公式渲染失败:', e);
+				}
+			}
+		}
+
+        // 复制到剪贴板
+        function copyToClipboard() {
+            const htmlOutput = document.getElementById('htmlOutput');
+            if (!htmlOutput.value) {
+                alert('请先转换Markdown内容！');
+                return;
+            }
+            
+            htmlOutput.select();
+            navigator.clipboard.writeText(htmlOutput.value)
+                .then(() => {
+                    alert('已成功复制到剪贴板！');
+                })
+                .catch(err => {
+                    console.error('复制失败:', err);
+                    alert('复制失败，请手动选择并复制。');
+                });
+        }
+
+        // 下载HTML文件
+        function downloadHtml() {
+            const htmlOutput = document.getElementById('htmlOutput').value;
+            if (!htmlOutput) {
+                alert('请先转换Markdown内容！');
+                return;
+            }
+
+            // 优先使用文件名，如果没有则使用标题
+            const title = currentFileName || document.getElementById('htmlTitle').value || '生成的HTML文件';
+            const fileName = `${title.replace(/[<>:"/\\|?*]/g, '_').replace(/\.[^/.]+$/, "")}.html`;
+
+            const blob = new Blob([htmlOutput], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // 刷新预览 - 修改为同时转换Markdown
+        function refreshPreview() {
+            const markdownInput = document.getElementById('markdownInput').value;
+            if (!markdownInput.trim()) {
+                alert('请输入Markdown内容后再刷新预览！');
+                return;
+            }
+            
+            // 先转换Markdown，这会更新预览
+            convertMarkdown();
+        }
+
+        // 切换预览全屏 - 修复版本
+        function togglePreviewFullscreen() {
+            const previewContainer = document.querySelector('.right-panel');
+            const leftPanel = document.querySelector('.left-panel');
+            const fullscreenBtn = document.getElementById('fullscreenBtn');
+            const refreshBtn = document.getElementById('refreshBtn'); // 只用于获取，不修改
+            
+            if (!isPreviewFullscreen) {
+                // 进入全屏模式
+                previewContainer.style.position = 'fixed';
+                previewContainer.style.top = '0';
+                previewContainer.style.left = '0';
+                previewContainer.style.width = '100vw';
+                previewContainer.style.height = '100vh';
+                previewContainer.style.zIndex = '100';
+                previewContainer.style.padding = '20px';
+                previewContainer.style.borderRadius = '0';
+                
+                // 隐藏左侧面板
+                leftPanel.style.display = 'none';
+                isPreviewFullscreen = true;
+                
+                // 更新全屏按钮文本（只修改全屏按钮）
+                fullscreenBtn.textContent = '退出全屏';
+                // 刷新按钮文本保持不变，始终显示"刷新预览"
+                refreshBtn.textContent = '刷新预览';
+            } else {
+                // 退出全屏模式
+                previewContainer.style.position = '';
+                previewContainer.style.top = '';
+                previewContainer.style.left = '';
+                previewContainer.style.width = '';
+                previewContainer.style.height = '';
+                previewContainer.style.zIndex = '';
+                previewContainer.style.padding = '';
+                previewContainer.style.borderRadius = '';
+                
+                // 显示左侧面板
+                leftPanel.style.display = 'flex';
+                isPreviewFullscreen = false;
+                
+                // 更新全屏按钮文本（只修改全屏按钮）
+                fullscreenBtn.textContent = '全屏';
+                // 刷新按钮文本保持不变，始终显示"刷新预览"
+                refreshBtn.textContent = '刷新预览';
+            }
+        }
+
+        // 页面加载时初始化
+        window.onload = function() {
+            const defaultExample = `# Markdown转HTML工具 v2.7.5
+
+## 新功能
+- **导出PNG长图**：可将预览页面导出为PNG长图
+- 增加“长图导出设置”面板，支持设置导出长图的宽度
+
+
+## 简单流程图示例
+\`\`\`mermaid
+graph TD
+    A[输入Markdown] --> B[选择主题]
+    B --> C[点击转换]
+    C --> D[查看预览]
+    D --> E{是否满意?}
+    E -->|是| F[下载HTML]
+    E -->|否| G[修改内容]
+    G --> C
+\`\`\`
+
+## 代码高亮示例
+\`\`\`javascript
+// JavaScript示例
+function greet(name) {
+    return \`Hello, \${name}!\`;
+}
+
+console.log(greet('World'));
+\`\`\`
+
+\`\`\`python
+# Python示例
+def fibonacci(n):
+    if n <= 1:
+        return n
+    return fibonacci(n-1) + fibonacci(n-2)
+
+print(fibonacci(10))
+\`\`\`
+
+## 数学公式示例
+### 行内公式
+质能方程：$E = mc^2$
+
+二次方程的解：$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$
+
+### 行间公式
+勾股定理：
+$$a^2 + b^2 = c^2$$
+
+欧拉公式：
+$$e^{i\\pi} + 1 = 0$$
+
+## 表格示例
+| 功能 | 状态 | 说明 |
+|------|------|------|
+| Markdown解析 | ✅ | 支持基本语法 |
+| 主题切换 | ✅ | 4种预设主题 |
+| 流程图 | ✅ | 支持Mermaid语法 |
+| 代码高亮 | ✅ | 自动识别语言 |
+| 数学公式 | ✅ | 支持LaTeX语法 |
+| PDF导出 | ✅ | 支持文字版和图片版 |
+| 文件拖放 | ✅ | 支持.md/.markdown/.txt |
+| 智能刷新 | ✅ | 刷新时重新转换 |
+
+> 提示：使用 \\\`\\\`\\\`mermaid 代码块包裹流程图代码，使用 \\\`\\\`\\\`language 指定代码语言，使用 $ 或 $$ 包裹数学公式。`;
+            
+			// 1. 插入默认示例
+			document.getElementById('markdownInput').value = defaultExample;
+			
+			// 2. 设置文件拖放支持
+			setupFileDragDrop();
+			
+			// 3. 强制预加载KaTeX字体
+			preloadKaTeXFonts();
+			
+			// 4.在页面加载时初始化模式切换监听
+			initLongImageModeToggle();
+		};
+
+		// KaTeX字体预加载函数
+		function preloadKaTeXFonts() {
+			console.log('开始预加载KaTeX字体...');
+			
+			// 创建隐藏的测试元素来强制字体加载
+			const testElements = [
+				{ text: '𝑥𝑦𝑧𝛼𝛽𝛾∑∏∫√', font: "'KaTeX_Main', 'Times New Roman', serif" },
+				{ text: '𝑥𝑦𝑧𝛼𝛽𝛾', font: "'KaTeX_Math', 'Times New Roman', serif" },
+				{ text: '∎∎∎', font: "'KaTeX_AMS', 'Times New Roman', serif" }
+			];
+			
+			testElements.forEach((item, index) => {
+				const testElement = document.createElement('div');
+				testElement.style.cssText = `
+					position: absolute;
+					left: -9999px;
+					top: -9999px;
+					opacity: 0;
+					pointer-events: none;
+					font-family: ${item.font};
+					font-size: 20px;
+					white-space: nowrap;
+				`;
+				testElement.textContent = item.text;
+				document.body.appendChild(testElement);
+				
+				// 强制浏览器渲染该元素（从而加载字体）
+				void testElement.offsetWidth;
+				
+				// 1秒后移除测试元素
+				setTimeout(() => {
+					if (testElement.parentNode) {
+						testElement.parentNode.removeChild(testElement);
+					}
+				}, 1000);
+			});
+			
+			// 3. 如果有KaTeX元素，立即渲染数学公式
+			setTimeout(() => {
+				try {
+					if (typeof renderMathInElement === 'function') {
+						// 创建测试数学公式
+						const testContainer = document.createElement('div');
+						testContainer.style.cssText = `
+							position: absolute;
+							left: -9999px;
+							top: -9999px;
+							opacity: 0;
+						`;
+						testContainer.innerHTML = `
+							<div>测试公式: $E = mc^2$</div>
+							<div>行间公式: $$\\sum_{i=1}^n i = \\frac{n(n+1)}{2}$$</div>
+						`;
+						document.body.appendChild(testContainer);
+						
+						renderMathInElement(testContainer, {
+							delimiters: [
+								{left: '$$', right: '$$', display: true},
+								{left: '$', right: '$', display: false}
+							],
+							throwOnError: false
+						});
+						
+						// 3秒后移除测试容器
+						setTimeout(() => {
+							if (testContainer.parentNode) {
+								testContainer.parentNode.removeChild(testContainer);
+							}
+						}, 3000);
+					}
+				} catch (e) {
+					console.warn('测试数学公式渲染失败:', e);
+				}
+			}, 500);
+			
+			console.log('KaTeX字体预加载已启动');
+		}
+
+        // 从外部加载marked库
+        function loadMarkedLibrary() {
+            return new Promise((resolve, reject) => {
+                if (typeof marked !== 'undefined') {
+                    resolve();
+                    return;
+                }
+                
+                const script = document.createElement('script');
+                script.src = 'https://cdn.jsdelivr.net/npm/marked/marked.min.js';
+                script.onload = resolve;
+                script.onerror = reject;
+                document.head.appendChild(script);
+            });
+        }
+
+        // Markdown转换函数
+        async function convertMarkdown() {
+            try {
+                // 确保marked库已加载
+                await loadMarkedLibrary();
+                
+                const markdown = document.getElementById('markdownInput').value;
+                const title = document.getElementById('htmlTitle').value || '生成的HTML文件';
+                const includeTitle = document.getElementById('includeTitle').checked;
+                const theme = themes[selectedTheme];
+
+                // 1. 保护数学公式不被marked解析
+                const { processed: processedMarkdown, mathBlocks } = protectMathFormulas(markdown);
+                
+                // 2. 保存Mermaid代码块
+                const mermaidBlocks = [];
+                const mermaidRegex = /```mermaid\n([\s\S]*?)```/g;
+                
+                // 临时替换Mermaid代码块
+                let tempMarkdown = processedMarkdown.replace(mermaidRegex, (match, content) => {
+                    const id = `mermaid-${mermaidBlocks.length}`;
+                    mermaidBlocks.push({
+                        id: id,
+                        content: content.trim()
+                    });
+                    return `\n\n<!-- MERMAID_PLACEHOLDER_${id} -->\n\n`;
+                });
+                
+                // 3. 使用marked解析处理后的Markdown
+                const html = marked.parse(tempMarkdown);
+                
+                // 4. 恢复Mermaid代码块
+                let finalHtml = html;
+                mermaidBlocks.forEach(block => {
+                    finalHtml = finalHtml.replace(
+                        `<!-- MERMAID_PLACEHOLDER_${block.id} -->`,
+                        `<div class="mermaid" id="${block.id}">${escapeHtml(block.content)}</div>`
+                    );
+                });
+                
+                // 5. 恢复数学公式
+                finalHtml = restoreMathFormulas(finalHtml, mathBlocks);
+                
+                // 6. 处理代码块，添加语言标识和复制按钮
+                finalHtml = processCodeBlocks(finalHtml);
+
+                // 动态生成CSS样式
+                const css = `
+                    body {
+                        font-family: Arial, sans-serif;
+                        line-height: 1.6;
+                        padding: 20px;
+                        background-color: ${theme.bodyBg};
+                        color: ${theme.textColor};
+                        max-width: 1200px;
+                        margin: 0 auto;
+                    }
+                    h1, h2, h3, h4 {
+                        color: ${theme.primaryColor};
+                        border-bottom: 1px solid ${theme.primaryColor}20;
+                        padding-bottom: 10px;
+                    }
+                    a {
+                        color: ${theme.primaryColor};
+                        text-decoration: none;
+                    }
+                    a:hover {
+                        text-decoration: underline;
+                    }
+                    code:not(.mermaid code) {
+                        background-color: ${theme.codeBg};
+                        padding: 2px 5px;
+                        border-radius: 3px;
+                        font-family: 'Courier New', Courier, monospace;
+                        font-size: 0.9em;
+                    }
+                    pre:not(.mermaid) {
+                        background-color: ${theme.codeBg};
+                        padding: 15px;
+                        border-radius: 5px;
+                        overflow-x: auto;
+                        border-left: 4px solid ${theme.primaryColor};
+                        position: relative;
+                    }
+                    blockquote {
+                        border-left: 4px solid ${theme.primaryColor};
+                        padding-left: 15px;
+                        color: ${theme.textColor};
+                        margin-left: 0;
+                        opacity: 0.8;
+                        background-color: ${theme.codeBg}40;
+                        padding: 10px 15px;
+                        border-radius: 0 5px 5px 0;
+                    }
+                    table {
+                        width: 100%;
+                        border-collapse: collapse;
+                        margin-bottom: 20px;
+                        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+                    }
+                    table, th, td {
+                        border: 1px solid ${theme.tableBorder};
+                    }
+                    th, td {
+                        padding: 10px;
+                        text-align: left;
+                    }
+                    th {
+                        background-color: ${theme.tableHeaderBg};
+                        font-weight: bold;
+                    }
+                    tr:nth-child(even) {
+                        background-color: ${theme.tableHeaderBg}40;
+                    }
+                    
+                    /* Mermaid图表样式 */
+                    .mermaid {
+                        background-color: white;
+                        padding: 20px;
+                        border-radius: 8px;
+                        margin: 20px 0;
+                        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+                        overflow: auto;
+                        text-align: center;
+                        min-height: 100px;
+                        position: relative;
+                    }
+                    
+                    /* Mermaid图表操作按钮样式 */
+                    .mermaid-actions {
+                        position: absolute;
+                        top: 10px;
+                        right: 10px;
+                        display: flex;
+                        gap: 5px;
+                        z-index: 10;
+                    }
+                    
+                    .mermaid-btn {
+                        padding: 4px 8px;
+                        font-size: 12px;
+                        background-color: ${theme.primaryColor}cc;
+                        color: white;
+                        border: none;
+                        border-radius: 3px;
+                        cursor: pointer;
+                        transition: all 0.2s ease;
+                        opacity: 0.8;
+                    }
+                    
+                    .mermaid-btn:hover {
+                        background-color: ${theme.primaryColor};
+                        opacity: 1;
+                        transform: translateY(-1px);
+                        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+                    }
+                    
+                    .mermaid-btn svg {
+                        width: 14px;
+                        height: 14px;
+                        vertical-align: middle;
+                        margin-right: 3px;
+                    }
+                    
+                    /* 模态框样式 */
+                    .modal {
+                        display: none;
+                        position: fixed;
+                        z-index: 1000;
+                        left: 0;
+                        top: 0;
+                        width: 100%;
+                        height: 100%;
+                        background-color: rgba(0, 0, 0, 0.9);
+                        overflow: auto;
+                        animation: fadeIn 0.3s;
+                    }
+                    
+                    @keyframes fadeIn {
+                        from { opacity: 0; }
+                        to { opacity: 1; }
+                    }
+                    
+                    .modal-header {
+                        position: fixed;
+                        top: 0;
+                        left: 0;
+                        width: 100%;
+                        background-color: rgba(0, 0, 0, 0.9);
+                        padding: 15px;
+                        display: flex;
+                        justify-content: space-between;
+                        align-items: center;
+                        z-index: 1001;
+                        box-sizing: border-box;
+                    }
+
+                    .modal-header-left {
+                        display: flex;
+                        align-items: center;
+                        gap: 15px;
+                        flex: 1;
+                        min-width: 0;
+                    }
+
+                    .modal-title {
+                        color: #fff;
+                        font-size: 18px;
+                        font-weight: 500;
+                        background-color: rgba(0, 0, 0, 0.7);
+                        padding: 5px 15px;
+                        border-radius: 4px;
+                        white-space: nowrap;
+                        overflow: hidden;
+                        text-overflow: ellipsis;
+                    }
+
+                    .zoom-control {
+                        display: flex;
+                        align-items: center;
+                        gap: 10px;
+                        color: white;
+                        flex-wrap: wrap;
+                    }
+                    
+                    .zoom-control label {
+                        font-size: 14px;
+                    }
+                    
+                    .zoom-control input[type="range"] {
+                        width: 120px;
+                        height: 4px;
+                        -webkit-appearance: none;
+                        background: #555;
+                        border-radius: 2px;
+                        outline: none;
+                    }
+                    
+                    .zoom-control input[type="range"]::-webkit-slider-thumb {
+                        -webkit-appearance: none;
+                        width: 16px;
+                        height: 16px;
+                        border-radius: 50%;
+                        background: ${theme.primaryColor};
+                        cursor: pointer;
+                    }
+                    
+                    .zoom-value {
+                        min-width: 40px;
+                        font-size: 14px;
+                        text-align: center;
+                    }
+                    
+                    .modal-header-right {
+                        display: flex;
+                        align-items: center;
+                        gap: 10px;
+                        flex-shrink: 0;
+                    }
+
+                    .modal-close {
+                        color: #fff;
+                        font-size: 30px;
+                        font-weight: bold;
+                        cursor: pointer;
+                        transition: color 0.3s;
+                        line-height: 1;
+                        padding: 0 5px;
+                        flex-shrink: 0;
+                    }
+
+                    .modal-close:hover {
+                        color: #007bff;
+                    }
+
+                    .modal-content-container {
+                        margin-top: 70px;
+                        height: calc(100% - 70px);
+                        width: 100%;
+                        overflow: auto;
+                        display: flex;
+                        justify-content: center;
+                        align-items: flex-start;
+                        padding: 20px;
+                        box-sizing: border-box;
+                    }
+
+                    .modal-chart-container {
+                        background-color: white;
+                        border-radius: 8px;
+                        position: relative;
+                        transform-origin: center center;
+                        transition: transform 0.3s ease;
+                        min-width: 100px;
+                        min-height: 100px;
+                        display: inline-block;
+                    }
+                    
+                    .modal-btn {
+                        padding: 8px 16px;
+                        background-color: ${theme.primaryColor}cc;
+                        color: white;
+                        border: none;
+                        border-radius: 4px;
+                        cursor: pointer;
+                        font-size: 14px;
+                        transition: all 0.2s ease;
+                        display: flex;
+                        align-items: center;
+                        gap: 5px;
+                    }
+                    
+                    .modal-btn:hover {
+                        background-color: ${theme.primaryColor};
+                        transform: translateY(-2px);
+                        box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+                    }
+                    
+                    .modal-btn svg {
+                        width: 16px;
+                        height: 16px;
+                    }
+                    
+                    /* KaTeX数学公式样式 */
+                    .katex {
+                        font-size: 1.1em;
+                    }
+                    
+                    .katex-display {
+                        overflow: auto hidden;
+                        padding: 10px;
+                        background-color: #f8f9fa;
+                        border-radius: 5px;
+                        margin: 15px 0;
+                        text-align: center;
+                    }
+                    
+                    /* 代码高亮样式 */
+                    .hljs {
+                        border-radius: 5px;
+                        padding: 15px;
+                        font-family: 'Courier New', Courier, monospace;
+                        font-size: 14px;
+                        line-height: 1.4;
+                        background: #f8f9fa;
+                    }
+                    
+                    /* 代码块容器 */
+                    .code-block-container {
+                        position: relative;
+                        margin: 15px 0;
+                        border-radius: 5px;
+                        overflow: hidden;
+                        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+                        background: #f8f9fa;
+                    }
+                    
+                    .code-header {
+                        display: flex;
+                        justify-content: space-between;
+                        align-items: center;
+                        padding: 8px 15px;
+                        background-color: #e9ecef;
+                        border-bottom: 1px solid #dee2e6;
+                        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                        font-size: 13px;
+                    }
+                    
+                    .language-label {
+                        color: #495057;
+                        font-weight: 500;
+                    }
+                    
+                    .copy-code-btn {
+                        background: ${theme.primaryColor};
+                        color: white;
+                        border: none;
+                        border-radius: 3px;
+                        padding: 4px 12px;
+                        font-size: 12px;
+                        cursor: pointer;
+                        transition: background-color 0.2s;
+                    }
+                    
+                    .copy-code-btn:hover {
+                        background: ${theme.primaryColor}dd;
+                    }
+                    
+                    .copy-code-btn.copied {
+                        background: #28a745;
+                    }
+                    
+                    /* 下载链接样式 */
+                    .download-link {
+                        display: none;
+                    }
+                    
+                    /* 响应式设计 */
+                    @media (max-width: 768px) {
+                        body {
+                            padding: 10px;
+                        }
+                        .mermaid {
+                            padding: 10px;
+                        }
+                        .mermaid-actions {
+                            flex-direction: column;
+                            gap: 3px;
+                        }
+                        .mermaid-btn {
+                            padding: 3px 6px;
+                            font-size: 11px;
+                        }
+                        .mermaid-btn svg {
+                            width: 12px;
+                            height: 12px;
+                            margin-right: 2px;
+                        }
+                        table {
+                            display: block;
+                            overflow-x: auto;
+                        }
+                        .modal-header {
+                            flex-direction: column;
+                            gap: 10px;
+                            padding: 10px;
+                        }
+                        .modal-header-left, .modal-header-right {
+                            width: 100%;
+                            justify-content: space-between;
+                        }
+                        .zoom-control input[type="range"] {
+                            width: 80px;
+                        }
+                    }
+                `;
+
+                // 构建完整HTML文档
+                const fullHtml = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${title}</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"><\/script>
+    <!-- 代码高亮 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"><\/script>
+    <!-- 数学公式渲染 -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"><\/script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"><\/script>
+    <style>
+        ${css}
+    </style>
+</head>
+<body>
+    ${includeTitle ? `<h1>${title}</h1>` : ''}
+    ${finalHtml}
+    
+    <!-- 图表放大显示模态框 -->
+    <div id="mermaidModal" class="modal">
+        <div class="modal-header">
+            <div class="modal-header-left">
+                <div class="modal-title" id="modalTitle">图表预览</div>
+                <div class="zoom-control">
+                    <label for="zoomSlider">放大倍数:</label>
+                    <input type="range" id="zoomSlider" min="1" max="5" step="0.1" value="1">
+                    <span class="zoomValue" id="zoomValue">1x</span>
+                </div>
+            </div>
+            <div class="modal-header-right">
+                <button class="modal-btn" onclick="exportCurrentSVG()">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white">
+                        <path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2v9.67z"/>
+                    </svg>
+                    导出SVG
+                </button>
+                <button class="modal-btn" onclick="exportCurrentPNG()">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white">
+                        <path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2v9.67z"/>
+                    </svg>
+                    导出PNG
+                </button>
+                <span class="modal-close" onclick="closeModal()">&times;</span>
+            </div>
+        </div>
+        <div class="modal-content-container" id="modalContentContainer">
+            <div id="modalChartContainer" class="modal-chart-container">
+                <!-- 图表将在这里显示 -->
+            </div>
+        </div>
+    </div>
+    
+    <!-- 用于触发下载的隐藏链接 -->
+    <a id="downloadLink" class="download-link"></a>
+
+    <script>
+        // 初始化Mermaid
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            flowchart: { curve: 'basis' },
+            securityLevel: 'loose'
+        });
+        
+        // 当前模态框中显示的图表SVG
+        let currentModalSVG = null;
+        let currentModalChartId = null;
+        
+        // 等待DOM加载完成后渲染Mermaid、代码高亮和数学公式
+        document.addEventListener('DOMContentLoaded', function() {
+            // 1. 渲染Mermaid图表
+            try {
+                mermaid.run({
+                    querySelector: '.mermaid'
+                }).then(() => {
+                    // 为每个Mermaid图表添加操作按钮
+                    document.querySelectorAll('.mermaid').forEach((chart, index) => {
+                        const chartId = chart.id || 'mermaid-chart-' + index;
+                        chart.id = chartId;
+                        addMermaidActions(chartId);
+                    });
+                });
+            } catch (error) {
+                console.error('Mermaid渲染错误:', error);
+            }
+            
+            // 2. 代码高亮
+            try {
+                document.querySelectorAll('pre code').forEach((block) => {
+                    hljs.highlightElement(block);
+                });
+            } catch (error) {
+                console.error('代码高亮错误:', error);
+            }
+            
+            // 3. 数学公式渲染
+            try {
+                renderMathInElement(document.body, {
+                    delimiters: [
+                        {left: '$$', right: '$$', display: true},
+                        {left: '$', right: '$', display: false},
+                        {left: '\\[', right: '\\]', display: true},
+                        {left: '\\(', right: '\\)', display: false}
+                    ],
+                    throwOnError: false
+                });
+            } catch (error) {
+                console.error('数学公式渲染错误:', error);
+            }
+        });
+        
+        // 导出Mermaid图表为PNG
+        function exportMermaidPNG(chartId) {
+            const chartElement = document.getElementById(chartId);
+            if (!chartElement) return;
+            
+            const svgElement = chartElement.querySelector('svg');
+            if (!svgElement) {
+                alert('图表尚未渲染完成，请稍后再试。');
+                return;
+            }
+            
+            const clonedSvg = svgElement.cloneNode(true);
+            const bbox = svgElement.getBBox();
+            const width = bbox.width;
+            const height = bbox.height;
+            
+            clonedSvg.setAttribute('width', width);
+            clonedSvg.setAttribute('height', height);
+            clonedSvg.setAttribute('viewBox', \`\${bbox.x} \${bbox.y} \${width} \${height}\`);
+            
+            const serializer = new XMLSerializer();
+            const svgString = serializer.serializeToString(clonedSvg);
+            
+            const img = new Image();
+            img.onload = function() {
+                const scale = 2;
+                const canvas = document.createElement('canvas');
+                canvas.width = width * scale;
+                canvas.height = height * scale;
+                const ctx = canvas.getContext('2d');
+                
+                ctx.fillStyle = 'white';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, width * scale, height * scale);
+                
+                const pngUrl = canvas.toDataURL('image/png');
+                const link = document.getElementById('downloadLink');
+                link.href = pngUrl;
+                link.download = \`mermaid-chart-\${chartId}-2x.png\`;
+                link.click();
+            };
+            
+            const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+            img.src = url;
+        }
+
+        // 导出Mermaid图表为SVG
+        function exportMermaidSVG(chartId) {
+            const chartElement = document.getElementById(chartId);
+            if (!chartElement) return;
+            
+            const svgElement = chartElement.querySelector('svg');
+            if (!svgElement) {
+                alert('图表尚未渲染完成，请稍后再试。');
+                return;
+            }
+            
+            const clonedSvg = svgElement.cloneNode(true);
+            clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+            clonedSvg.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+            
+            const serializer = new XMLSerializer();
+            let svgString = serializer.serializeToString(clonedSvg);
+            svgString = '<?xml version="1.0" encoding="UTF-8"?>\\n' + svgString;
+            
+            const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.getElementById('downloadLink');
+            link.href = url;
+            link.download = \`mermaid-chart-\${chartId}.svg\`;
+            link.click();
+            
+            setTimeout(() => URL.revokeObjectURL(url), 100);
+        }
+
+        // 打开模态框显示放大的图表
+        function showMermaidModal(chartId) {
+            const chartElement = document.getElementById(chartId);
+            if (!chartElement) return;
+            
+            const svgElement = chartElement.querySelector('svg');
+            if (!svgElement) {
+                alert('图表尚未渲染完成，请稍后再试。');
+                return;
+            }
+            
+            const clonedSvg = svgElement.cloneNode(true);
+            currentModalSVG = clonedSvg;
+            
+            const bbox = svgElement.getBBox();
+            const originalWidth = bbox.width;
+            const originalHeight = bbox.height;
+            
+            const modalChartContainer = document.getElementById('modalChartContainer');
+            modalChartContainer.innerHTML = '';
+            
+            clonedSvg.setAttribute('data-original-width', originalWidth);
+            clonedSvg.setAttribute('data-original-height', originalHeight);
+            modalChartContainer.appendChild(clonedSvg);
+            
+            document.getElementById('modalTitle').textContent = \`图表: \${chartId}\`;
+            currentModalChartId = chartId;
+            
+            const zoomSlider = document.getElementById('zoomSlider');
+            const zoomValue = document.getElementById('zoomValue');
+            zoomSlider.value = 1;
+            zoomValue.textContent = '1x';
+            
+            zoomSlider.oninput = function() {
+                const scale = parseFloat(this.value);
+                zoomValue.textContent = scale.toFixed(1) + 'x';
+                modalChartContainer.style.transform = \`scale(\${scale})\`;
+                
+                const scaledWidth = originalWidth * scale;
+                const scaledHeight = originalHeight * scale;
+                modalChartContainer.style.width = \`\${scaledWidth}px\`;
+                modalChartContainer.style.height = \`\${scaledHeight}px\`;
+            };
+            
+            zoomSlider.oninput();
+            
+            document.getElementById('mermaidModal').style.display = 'block';
+            document.body.style.overflow = 'hidden';
+        }
+
+        // 关闭模态框
+        function closeModal() {
+            const modal = document.getElementById('mermaidModal');
+            modal.style.display = 'none';
+            document.body.style.overflow = 'auto';
+            currentModalChartId = null;
+            currentModalSVG = null;
+        }
+
+        // 导出当前模态框中的图表为SVG
+        function exportCurrentSVG() {
+            if (!currentModalSVG) return;
+            
+            const clonedSvg = currentModalSVG.cloneNode(true);
+            clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+            clonedSvg.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+            
+            const serializer = new XMLSerializer();
+            let svgString = serializer.serializeToString(clonedSvg);
+            svgString = '<?xml version="1.0" encoding="UTF-8"?>\\n' + svgString;
+            
+            const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.getElementById('downloadLink');
+            link.href = url;
+            link.download = \`mermaid-chart-\${currentModalChartId}-large.svg\`;
+            link.click();
+            
+            setTimeout(() => URL.revokeObjectURL(url), 100);
+        }
+
+        // 导出当前模态框中的图表为PNG
+        function exportCurrentPNG() {
+            if (!currentModalSVG) return;
+            
+            const clonedSvg = currentModalSVG.cloneNode(true);
+            const originalWidth = parseFloat(clonedSvg.getAttribute('data-original-width') || clonedSvg.getBBox().width);
+            const originalHeight = parseFloat(clonedSvg.getAttribute('data-original-height') || clonedSvg.getBBox().height);
+            
+            clonedSvg.setAttribute('width', originalWidth);
+            clonedSvg.setAttribute('height', originalHeight);
+            
+            const serializer = new XMLSerializer();
+            const svgString = serializer.serializeToString(clonedSvg);
+            
+            const img = new Image();
+            img.onload = function() {
+                const scale = 2;
+                const canvas = document.createElement('canvas');
+                canvas.width = originalWidth * scale;
+                canvas.height = originalHeight * scale;
+                const ctx = canvas.getContext('2d');
+                
+                ctx.fillStyle = 'white';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, originalWidth * scale, originalHeight * scale);
+                
+                const pngUrl = canvas.toDataURL('image/png');
+                const link = document.getElementById('downloadLink');
+                link.href = pngUrl;
+                link.download = \`mermaid-chart-\${currentModalChartId}-large-2x.png\`;
+                link.click();
+            };
+            
+            const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+            img.src = url;
+        }
+
+        // 点击模态框背景关闭
+        window.onclick = function(event) {
+            const modal = document.getElementById('mermaidModal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        }
+
+        // 添加图表操作按钮
+        function addMermaidActions(chartId) {
+            const chartElement = document.getElementById(chartId);
+            if (!chartElement) return;
+            
+            if (chartElement.querySelector('.mermaid-actions')) {
+                return;
+            }
+            
+            const actionsDiv = document.createElement('div');
+            actionsDiv.className = 'mermaid-actions';
+            
+            const zoomBtn = document.createElement('button');
+            zoomBtn.className = 'mermaid-btn';
+            zoomBtn.title = '放大查看';
+            zoomBtn.innerHTML = \`
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white">
+                    <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                    <path d="M12 10h-2v2H9v-2H7V9h2V7h1v2h2v1z"/>
+                </svg>
+            \`;
+            zoomBtn.onclick = () => showMermaidModal(chartId);
+            
+            const svgBtn = document.createElement('button');
+            svgBtn.className = 'mermaid-btn';
+            svgBtn.title = '导出SVG';
+            svgBtn.innerHTML = \`
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white">
+                    <path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2v9.67z"/>
+                </svg>
+                SVG
+            \`;
+            svgBtn.onclick = () => exportMermaidSVG(chartId);
+            
+            const pngBtn = document.createElement('button');
+            pngBtn.className = 'mermaid-btn';
+            pngBtn.title = '导出PNG';
+            pngBtn.innerHTML = \`
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white">
+                    <path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2v9.67z"/>
+                </svg>
+                PNG
+            \`;
+            pngBtn.onclick = () => exportMermaidPNG(chartId);
+            
+            actionsDiv.appendChild(zoomBtn);
+            actionsDiv.appendChild(svgBtn);
+            actionsDiv.appendChild(pngBtn);
+            chartElement.appendChild(actionsDiv);
+        }
+        
+        // 复制代码块函数
+        function copyCodeBlock(button) {
+            const codeContainer = button.closest('.code-block-container');
+            const codeElement = codeContainer.querySelector('code');
+            const codeText = codeElement.textContent;
+            
+            navigator.clipboard.writeText(codeText)
+                .then(() => {
+                    const originalText = button.textContent;
+                    button.textContent = '已复制!';
+                    button.classList.add('copied');
+                    
+                    setTimeout(() => {
+                        button.textContent = originalText;
+                        button.classList.remove('copied');
+                    }, 2000);
+                })
+                .catch(err => {
+                    console.error('复制失败:', err);
+                    button.textContent = '复制失败';
+                    
+                    setTimeout(() => {
+                        button.textContent = '复制代码';
+                    }, 2000);
+                });
+        }
+        
+        // 自动调整Mermaid图表大小
+        window.addEventListener('resize', function() {
+            mermaid.run();
+        });
+    <\/script>
+</body>
+</html>`;
+
+                // 更新输出区域
+                document.getElementById('htmlOutput').value = fullHtml;
+                
+                // 更新预览iframe
+                const previewFrame = document.getElementById('htmlPreview');
+                previewFrame.srcdoc = fullHtml;
+                
+                // 显示成功消息
+                if (markdown.trim()) {
+                    alert('Markdown转换成功！预览已更新。');
+                }
+            } catch (error) {
+                console.error('转换错误:', error);
+                alert('转换失败: ' + error.message);
+            }
+        }
+    </script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>五子棋游戏</title>
+    <style>
+        body {
+            font-family: Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        #game-container {
+            position: relative;
+        }
+        #game-canvas {
+            background-color: #F0D9B5;
+            border: 2px solid #333;
+        }
+        #control-panel {
+            margin-top: 20px;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+        }
+        .control-button {
+            font-size: 14px;
+            font-weight: bold;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            background-color: #4CAF50;
+            color: white;
+            cursor: pointer;
+        }
+        .control-button:hover {
+            background-color: #45a049;
+        }
+        #timer-label, #status-label {
+            margin-left: 10px;
+            font-size: 16px;
+        }
+        #status-label {
+            font-weight: bold;
+            color: blue;
+            min-width: 300px;
+            text-align: center;
+        }
+        .code-panel {
+            display: flex;
+            gap: 5px;
+            margin-top: 10px;
+            width: 100%;
+            justify-content: center;
+        }
+        #game-code-input {
+            width: 300px;
+            padding: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>五子棋游戏</h1>
+    <div id="game-container">
+        <canvas id="game-canvas" width="640" height="640"></canvas>
+    </div>
+    <div id="control-panel">
+        <button class="control-button" id="undo-button">悔棋</button>
+        <button class="control-button" id="pause-button">暂停</button>
+        <button class="control-button" id="new-game-button">新对局</button>
+        <button class="control-button" id="import-button">导入对局</button>
+        <button class="control-button" id="export-button">导出对局</button>
+        <button class="control-button" id="exit-button">退出</button>
+        <div id="timer-label">时间: 00:00:00</div>
+        <div id="status-label">新对局已开始，黑棋先下。</div>
+        
+        <div class="code-panel">
+            <input type="text" id="game-code-input" placeholder="对局代码（大小写均可）">
+            <button class="control-button" id="apply-code-button">应用代码</button>
+        </div>
+    </div>
+
+    <script>
+// 常量定义
+const BOARD_SIZE = 15;
+const CELL_SIZE = 40;
+const OFFSET = 40;
+const WINDOW_PADDING = 20;
+
+// DOM元素
+let canvas = document.getElementById('game-canvas');
+let ctx = canvas.getContext('2d');
+
+// 控制按钮
+let undoButton = document.getElementById('undo-button');
+let pauseButton = document.getElementById('pause-button');
+let newGameButton = document.getElementById('new-game-button');
+let importButton = document.getElementById('import-button');
+let exportButton = document.getElementById('export-button');
+let exitButton = document.getElementById('exit-button');
+let applyCodeButton = document.getElementById('apply-code-button');
+
+// 状态标签和输入框
+let timerLabel = document.getElementById('timer-label');
+let statusLabel = document.getElementById('status-label');
+let gameCodeInput = document.getElementById('game-code-input');
+
+// 游戏状态变量
+let board = [];
+let turn = 1; // 1为黑棋，2为白棋
+let moves = [];
+let gameOver = false;
+let paused = false;
+
+// 计时相关变量
+let startTime = null;
+let elapsedTime = 0;
+let timerInterval = null;
+
+// 初始化游戏
+function initGame() {
+    stopTimer();
+    board = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0));
+    turn = 1;
+    moves = [];
+    gameOver = false;
+    paused = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawBoard();
+    resetTimer();
+    statusLabel.textContent = "新对局已开始，黑棋先下。";
+    statusLabel.style.color = "blue";
+    pauseButton.textContent = "暂停";
+    gameCodeInput.value = "";
+    startTimer();
+}
+
+// 绘制棋盘
+function drawBoard() {
+    ctx.strokeStyle = '#000';
+    // 绘制网格线
+    for (let i = 0; i < BOARD_SIZE; i++) {
+        // 横线
+        ctx.beginPath();
+        ctx.moveTo(OFFSET, OFFSET + i * CELL_SIZE);
+        ctx.lineTo(OFFSET + (BOARD_SIZE -1) * CELL_SIZE, OFFSET + i * CELL_SIZE);
+        ctx.stroke();
+        // 竖线
+        ctx.beginPath();
+        ctx.moveTo(OFFSET + i * CELL_SIZE, OFFSET);
+        ctx.lineTo(OFFSET + i * CELL_SIZE, OFFSET + (BOARD_SIZE -1) * CELL_SIZE);
+        ctx.stroke();
+    }
+
+    // 绘制坐标
+    ctx.font = '14px Arial';
+    ctx.fillStyle = '#000';
+    ctx.textAlign = 'center';
+    // 列字母（顶部和底部）
+    for (let i = 0; i < BOARD_SIZE; i++) {
+        const letter = String.fromCharCode(65 + i);
+        // 顶部坐标
+        ctx.fillText(letter, OFFSET + i * CELL_SIZE, OFFSET - 15);
+        // 底部坐标
+        ctx.fillText(letter, OFFSET + i * CELL_SIZE, OFFSET + BOARD_SIZE * CELL_SIZE + 25);
+    }
+    // 行数字（左侧和右侧）
+    ctx.textAlign = 'right';
+    for (let i = 0; i < BOARD_SIZE; i++) {
+        // 左侧数字
+        ctx.fillText(i+1, OFFSET - 15, OFFSET + i * CELL_SIZE + 5);
+        // 右侧数字（对齐方式调整为左对齐）
+        ctx.textAlign = 'left';
+        ctx.fillText(i+1, OFFSET + BOARD_SIZE * CELL_SIZE + 25, OFFSET + i * CELL_SIZE + 5);
+        ctx.textAlign = 'right'; // 恢复默认
+    }
+
+    // 绘制星位
+    const starPoints = [3, 7, 11];
+    starPoints.forEach(x => {
+        starPoints.forEach(y => {
+            ctx.beginPath();
+            ctx.arc(OFFSET + x * CELL_SIZE, OFFSET + y * CELL_SIZE, 5, 0, 2 * Math.PI);
+            ctx.fillStyle = 'black';
+            ctx.fill();
+        });
+    });
+    
+    // 重绘已有棋子
+    moves.forEach((move, index) => {
+        placePiece(move.x, move.y, move.player, index +1);
+    });
+}
+
+// 绘制棋子
+function placePiece(x, y, player, moveNumber) {
+    const color = player ===1 ? 'black' : 'white';
+    ctx.beginPath();
+    ctx.arc(OFFSET + x * CELL_SIZE, OFFSET + y * CELL_SIZE, CELL_SIZE/2 -5, 0, 2 * Math.PI);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = '#000';
+    ctx.stroke();
+    // 绘制序号
+    ctx.fillStyle = 'red';
+    ctx.font = '12px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(moveNumber, OFFSET + x * CELL_SIZE, OFFSET + y * CELL_SIZE);
+}
+
+// 事件监听
+canvas.addEventListener('click', function(event) {
+    if (gameOver || paused) return;
+    const rect = canvas.getBoundingClientRect();
+    const clickX = event.clientX - rect.left;
+    const clickY = event.clientY - rect.top;
+    const x = Math.round((clickX - OFFSET) / CELL_SIZE);
+    const y = Math.round((clickY - OFFSET) / CELL_SIZE);
+    if (x >=0 && x < BOARD_SIZE && y >=0 && y < BOARD_SIZE && board[y][x] ===0) {
+        board[y][x] = turn;
+        moves.push({x, y, player: turn});
+        placePiece(x, y, turn, moves.length);
+        if (checkWin(x, y)) {
+            gameOver = true;
+            stopTimer();
+            statusLabel.textContent = `${turn ===1 ? '黑棋' : '白棋'}获胜！`;
+            statusLabel.style.color = 'red';
+            return;
+        }
+        turn = turn ===1 ? 2 :1;
+        updateStatusLabel();
+        updateGameCodeInput(); // 更新对局代码
+    }
+});
+
+// 胜利检查
+function checkWin(x, y) {
+    return checkDirection(x, y, 1,0) ||
+           checkDirection(x, y, 0,1) ||
+           checkDirection(x, y,1,1) ||
+           checkDirection(x, y,1,-1);
+}
+
+function checkDirection(x, y, dx, dy) {
+    let count =1;
+    let player = board[y][x];
+    // 正方向检查
+    let i =1;
+    while (true) {
+        const nx = x + dx *i;
+        const ny = y + dy *i;
+        if (nx >=0 && nx < BOARD_SIZE && ny >=0 && ny < BOARD_SIZE && board[ny][nx] === player) {
+            count++;
+            i++;
+        } else {
+            break;
+        }
+    }
+    // 反方向检查
+    i =1;
+    while (true) {
+        const nx = x - dx *i;
+        const ny = y - dy *i;
+        if (nx >=0 && nx < BOARD_SIZE && ny >=0 && ny < BOARD_SIZE && board[ny][nx] === player) {
+            count++;
+            i++;
+        } else {
+            break;
+        }
+    }
+    return count >=5;
+}
+
+// 计时系统
+function stopTimer() {
+    if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+    }
+}
+
+function resetTimer() {
+    elapsedTime = 0;
+    updateTimerLabel();
+}
+
+function startTimer() {
+    if (!timerInterval && !gameOver && !paused) {
+        startTime = Date.now() - elapsedTime * 1000;
+        timerInterval = setInterval(updateTimer, 1000);
+    }
+}
+
+function updateTimer() {
+    elapsedTime = Math.floor((Date.now() - startTime) / 1000);
+    updateTimerLabel();
+}
+
+function updateTimerLabel() {
+    const hours = String(Math.floor(elapsedTime / 3600)).padStart(2, '0');
+    const minutes = String(Math.floor((elapsedTime % 3600) / 60)).padStart(2, '0');
+    const seconds = String(Math.floor(elapsedTime % 60)).padStart(2, '0');
+    timerLabel.textContent = `时间: ${hours}:${minutes}:${seconds}`;
+}
+
+// 导入导出功能
+function importGame() {
+    const code = prompt("请输入对局代码（大小写均可）:", "");
+    if (code) {
+        applyGameCode(code);
+    }
+}
+
+function exportGame() {
+    if (moves.length === 0) {
+        alert("当前没有对局记录！");
+        return;
+    }
+    
+    const code = moves.map(move => {
+        const col = String.fromCharCode(65 + move.x); // A-O
+        const row = move.y + 1; // 1-15
+        return col + row;
+    }).join('');
+    
+    navigator.clipboard.writeText(code).then(() => {
+        statusLabel.textContent = "对局代码已复制到剪贴板！";
+        statusLabel.style.color = "green";
+        setTimeout(() => updateStatusLabel(), 2000);
+    }).catch(err => {
+        console.error('复制失败:', err);
+        alert("无法复制到剪贴板，请手动复制:\n" + code);
+    });
+}
+
+function applyGameCode(code) {
+    if (!code || code.trim() === '') return;
+    
+    // 重置游戏
+    initGame();
+    
+    // 将代码转换为大写（支持小写输入）
+    code = code.toUpperCase();
+    
+    // 解析代码
+    const movesPattern = /([A-O])(1[0-5]|[1-9])/g;
+    let match;
+    let validMoves = true;
+    
+    while ((match = movesPattern.exec(code)) !== null) {
+        const col = match[1].charCodeAt(0) - 65; // A=0, B=1, ..., O=14
+        const row = parseInt(match[2]) - 1; // 转换为0-based索引
+        
+        if (col < 0 || col >= BOARD_SIZE || row < 0 || row >= BOARD_SIZE) {
+            validMoves = false;
+            break;
+        }
+        
+        if (board[row][col] !== 0) {
+            validMoves = false;
+            break;
+        }
+        
+        // 执行落子
+        board[row][col] = turn;
+        moves.push({x: col, y: row, player: turn});
+        placePiece(col, row, turn, moves.length);
+        
+        // 检查胜利
+        if (checkWin(col, row)) {
+            gameOver = true;
+            stopTimer();
+            statusLabel.textContent = `${turn ===1 ? '黑棋' : '白棋'}获胜！`;
+            statusLabel.style.color = 'red';
+            break;
+        }
+        
+        // 切换玩家
+        turn = turn === 1 ? 2 : 1;
+    }
+    
+    if (!validMoves) {
+        statusLabel.textContent = "对局代码无效，请检查格式！";
+        statusLabel.style.color = "red";
+        setTimeout(() => initGame(), 2000);
+    } else if (!gameOver) {
+        updateStatusLabel();
+    }
+    
+    // 更新输入框
+    gameCodeInput.value = code;
+}
+
+function updateGameCodeInput() {
+    gameCodeInput.value = moves.map(move => {
+        const col = String.fromCharCode(65 + move.x);
+        const row = move.y + 1;
+        return col + row;
+    }).join('');
+}
+
+// 按钮事件监听
+undoButton.addEventListener('click', function() {
+    if (moves.length ===0 || gameOver || paused) return;
+    const lastMove = moves.pop();
+    board[lastMove.y][lastMove.x] =0;
+    redrawBoard();
+    turn = lastMove.player;
+    statusLabel.textContent = `悔棋成功，现在是${turn ===1 ? '黑棋' : '白棋'}的回合。`;
+    statusLabel.style.color = 'green';
+    if (gameOver) {
+        gameOver = false;
+        startTimer();
+    }
+    updateGameCodeInput(); // 更新对局代码
+});
+
+pauseButton.addEventListener('click', function() {
+    paused = !paused;
+    if (paused) {
+        stopTimer();
+        pauseButton.textContent = "继续";
+        statusLabel.textContent = "游戏已暂停。";
+        statusLabel.style.color = "orange";
+    } else {
+        startTimer();
+        pauseButton.textContent = "暂停";
+        const player = turn ===1 ? '黑棋' : '白棋';
+        statusLabel.textContent = `计时继续，${player}的回合。`;
+        statusLabel.style.color = "blue";
+    }
+});
+
+newGameButton.addEventListener('click', function() {
+    initGame();
+});
+
+importButton.addEventListener('click', importGame);
+exportButton.addEventListener('click', exportGame);
+
+exitButton.addEventListener('click', function() {
+    if (confirm("确定要退出游戏吗？")) {
+        window.close();
+    }
+});
+
+applyCodeButton.addEventListener('click', function() {
+    applyGameCode(gameCodeInput.value);
+});
+
+function redrawBoard() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawBoard();
+}
+
+function updateStatusLabel() {
+    const player = turn ===1 ? '黑棋' : '白棋';
+    statusLabel.textContent = `${player}的回合`;
+    statusLabel.style.color = 'blue';
+}
+
+// 初始化游戏
+initGame();
+    </script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>连连看 · 支持边缘绕行</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'PingFang SC', Roboto, sans-serif;
+            background: radial-gradient(ellipse at 50% 30%, #1a2a3a, #0b1219);
+            padding: 16px;
+        }
+        .game-container {
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(12px);
+            border-radius: 40px;
+            padding: 28px 32px 36px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+            max-width: 620px;
+            width: 100%;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 4px 18px 4px;
+            color: rgba(255, 255, 255, 0.85);
+            flex-wrap: wrap;
+            gap: 8px 12px;
+        }
+        .title {
+            font-size: 26px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #f9d976, #f39b7b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .title span {
+            font-size: 28px;
+            -webkit-text-fill-color: initial;
+        }
+        .stats {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            font-size: 16px;
+            font-weight: 500;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 6px 16px 6px 14px;
+            border-radius: 40px;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .stats .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .stats .stat-item .icon {
+            font-size: 18px;
+            opacity: 0.7;
+        }
+        .stats .stat-item .value {
+            font-variant-numeric: tabular-nums;
+            min-width: 32px;
+            text-align: center;
+            color: #fff;
+        }
+        .stat-divider {
+            width: 1px;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.12);
+        }
+        .board-wrapper {
+            position: relative;
+            border-radius: 24px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 12px;
+            box-shadow: inset 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 6px;
+            aspect-ratio: 1 / 1;
+            width: 100%;
+            position: relative;
+        }
+        .cell {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 14px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 38px;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.15s, box-shadow 0.2s, opacity 0.25s;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+            position: relative;
+            aspect-ratio: 1 / 1;
+            will-change: transform;
+        }
+        .cell:hover:not(.empty):not(.processing) {
+            background: rgba(255, 255, 255, 0.16);
+            transform: scale(1.03);
+            z-index: 2;
+        }
+        .cell:active:not(.empty):not(.processing) {
+            transform: scale(0.94);
+        }
+        .cell.empty {
+            background: rgba(255, 255, 255, 0.02);
+            cursor: default;
+            box-shadow: none;
+        }
+        .cell.empty .cell-icon {
+            opacity: 0;
+            transform: scale(0.5);
+        }
+        .cell .cell-icon {
+            transition: opacity 0.25s, transform 0.25s;
+            line-height: 1;
+            pointer-events: none;
+        }
+        .cell.selected {
+            background: rgba(255, 215, 0, 0.25) !important;
+            box-shadow: 0 0 0 2px #f7d44a, 0 0 30px rgba(255, 215, 0, 0.25) !important;
+            transform: scale(1.04);
+            z-index: 3;
+        }
+        .cell.selected .cell-icon {
+            transform: scale(1.08);
+        }
+        .cell.removing {
+            animation: popOut 0.35s ease forwards;
+            pointer-events: none;
+        }
+        @keyframes popOut {
+            0% {
+                transform: scale(1.1);
+                opacity: 1;
+            }
+            40% {
+                transform: scale(1.35);
+                opacity: 0.9;
+                background: rgba(255, 215, 0, 0.4);
+            }
+            100% {
+                transform: scale(0);
+                opacity: 0;
+            }
+        }
+        .cell.shake {
+            animation: shake 0.4s ease;
+        }
+        @keyframes shake {
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+            20% {
+                transform: translateX(-8px);
+            }
+            40% {
+                transform: translateX(8px);
+            }
+            60% {
+                transform: translateX(-6px);
+            }
+            80% {
+                transform: translateX(6px);
+            }
+        }
+        #pathCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            border-radius: 24px;
+            z-index: 10;
+        }
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 14px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 10px 30px;
+            border: none;
+            border-radius: 40px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: rgba(255, 255, 255, 0.08);
+            color: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            letter-spacing: 0.3px;
+        }
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.16);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+            color: #fff;
+        }
+        .btn:active {
+            transform: scale(0.96);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #f7d44a, #f5a623);
+            color: #1a1a2e;
+            border-color: transparent;
+            box-shadow: 0 4px 20px rgba(245, 166, 35, 0.3);
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #fade5a, #f7b83a);
+            box-shadow: 0 6px 30px rgba(245, 166, 35, 0.45);
+            color: #1a1a2e;
+            transform: translateY(-2px);
+        }
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(255, 255, 255, 0.12);
+        }
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.14);
+        }
+        .win-overlay {
+            position: absolute;
+            inset: 0;
+            border-radius: 24px;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(8px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 20;
+            animation: fadeIn 0.5s ease;
+        }
+        .win-overlay.show {
+            display: flex;
+        }
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+        .win-content {
+            text-align: center;
+            color: #fff;
+            padding: 20px;
+        }
+        .win-content .trophy {
+            font-size: 72px;
+            margin-bottom: 8px;
+            display: block;
+            animation: bounce 1s ease infinite;
+        }
+        @keyframes bounce {
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-16px);
+            }
+        }
+        .win-content h2 {
+            font-size: 34px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            background: linear-gradient(135deg, #f9d976, #f39b7b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .win-content p {
+            font-size: 18px;
+            opacity: 0.7;
+            margin-bottom: 20px;
+        }
+        .win-content .btn {
+            margin: 0 auto;
+        }
+
+        @media (max-width: 540px) {
+            .game-container {
+                padding: 16px 16px 24px;
+                border-radius: 28px;
+            }
+            .header {
+                padding-bottom: 12px;
+            }
+            .title {
+                font-size: 20px;
+            }
+            .title span {
+                font-size: 22px;
+            }
+            .stats {
+                font-size: 13px;
+                padding: 4px 12px 4px 10px;
+                gap: 10px;
+            }
+            .stats .stat-item .icon {
+                font-size: 15px;
+            }
+            .board-wrapper {
+                padding: 8px;
+            }
+            .board {
+                gap: 4px;
+            }
+            .cell {
+                font-size: 26px;
+                border-radius: 10px;
+            }
+            .btn {
+                padding: 8px 20px;
+                font-size: 14px;
+            }
+            .win-content .trophy {
+                font-size: 52px;
+            }
+            .win-content h2 {
+                font-size: 26px;
+            }
+        }
+        @media (max-width: 400px) {
+            .game-container {
+                padding: 10px 10px 18px;
+                border-radius: 20px;
+            }
+            .cell {
+                font-size: 20px;
+                border-radius: 8px;
+            }
+            .board {
+                gap: 3px;
+            }
+            .board-wrapper {
+                padding: 6px;
+            }
+            .title {
+                font-size: 17px;
+            }
+            .stats {
+                font-size: 11px;
+                padding: 3px 8px;
+                gap: 6px;
+            }
+            .stats .stat-item .icon {
+                font-size: 13px;
+            }
+            .btn {
+                padding: 6px 14px;
+                font-size: 12px;
+                gap: 4px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <div class="title"><span>🪄</span> 连连看</div>
+            <div class="stats">
+                <div class="stat-item"><span class="icon">⏱</span><span class="value" id="timerDisplay">00:00</span></div>
+                <div class="stat-divider"></div>
+                <div class="stat-item"><span class="icon">💫</span><span class="value" id="pairsLeft">32</span></div>
+            </div>
+        </div>
+        <div class="board-wrapper">
+            <div class="board" id="board"></div>
+            <canvas id="pathCanvas"></canvas>
+            <div class="win-overlay" id="winOverlay">
+                <div class="win-content">
+                    <span class="trophy">🏆</span>
+                    <h2>🎉 恭喜通关！</h2>
+                    <p>用时 <span id="winTime">00:00</span></p>
+                    <button class="btn btn-primary" id="playAgainBtn">🔄 再来一局</button>
+                </div>
+            </div>
+        </div>
+        <div class="controls">
+            <button class="btn btn-primary" id="restartBtn">🔄 重新开始</button>
+            <button class="btn btn-secondary" id="shuffleBtn">♻️ 洗牌</button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        //  配置
+        // ============================================================
+        const ROWS = 8;
+        const COLS = 8;
+        const ICON_SET = ['🍎', '🍊', '🍋', '🍇', '🍉', '🍓', '🍑', '🍒'];
+        const TOTAL_PAIRS = (ROWS * COLS) / 2;
+
+        // ============================================================
+        //  状态
+        // ============================================================
+        let grid = [];
+        let selected = null;
+        let pairsRemaining = TOTAL_PAIRS;
+        let isProcessing = false;
+        let timerSeconds = 0;
+        let timerInterval = null;
+        let isGameOver = false;
+
+        const boardEl = document.getElementById('board');
+        const canvas = document.getElementById('pathCanvas');
+        const ctx = canvas.getContext('2d');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const pairsLeftEl = document.getElementById('pairsLeft');
+        const winOverlay = document.getElementById('winOverlay');
+        const winTimeEl = document.getElementById('winTime');
+
+        // ============================================================
+        //  工具函数
+        // ============================================================
+        function shuffleArray(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function formatTime(sec) {
+            const m = String(Math.floor(sec / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        // 判断格子是否为空或位于棋盘外（外部视为空）
+        function isCellEmpty(row, col) {
+            if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return true;
+            return grid[row][col] === null;
+        }
+
+        // ============================================================
+        //  棋盘初始化
+        // ============================================================
+        function initGrid() {
+            const icons = [];
+            const perType = TOTAL_PAIRS / ICON_SET.length;
+            for (let i = 0; i < ICON_SET.length; i++) {
+                for (let j = 0; j < perType; j++) {
+                    icons.push(ICON_SET[i]);
+                    icons.push(ICON_SET[i]);
+                }
+            }
+            shuffleArray(icons);
+            grid = [];
+            let idx = 0;
+            for (let r = 0; r < ROWS; r++) {
+                const row = [];
+                for (let c = 0; c < COLS; c++) {
+                    row.push(icons[idx++]);
+                }
+                grid.push(row);
+            }
+            pairsRemaining = TOTAL_PAIRS;
+            selected = null;
+            isProcessing = false;
+            isGameOver = false;
+            clearTimer();
+            timerSeconds = 0;
+            timerDisplay.textContent = '00:00';
+            pairsLeftEl.textContent = pairsRemaining;
+            winOverlay.classList.remove('show');
+            clearPath();
+        }
+
+        // ============================================================
+        //  渲染
+        // ============================================================
+        function render() {
+            boardEl.innerHTML = '';
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    const icon = grid[r][c];
+                    if (icon === null) {
+                        cell.classList.add('empty');
+                    } else {
+                        const span = document.createElement('span');
+                        span.className = 'cell-icon';
+                        span.textContent = icon;
+                        cell.appendChild(span);
+                    }
+                    if (selected && selected.row === r && selected.col === c && icon !== null) {
+                        cell.classList.add('selected');
+                    }
+                    cell.addEventListener('click', () => onCellClick(r, c));
+                    boardEl.appendChild(cell);
+                }
+            }
+            pairsLeftEl.textContent = pairsRemaining;
+            updateTimerDisplay();
+        }
+
+        function getCellEl(row, col) {
+            return boardEl.querySelector(`.cell[data-row="${row}"][data-col="${col}"]`);
+        }
+
+        function updateTimerDisplay() {
+            timerDisplay.textContent = formatTime(timerSeconds);
+        }
+
+        // ============================================================
+        //  计时器
+        // ============================================================
+        function startTimer() {
+            if (timerInterval) return;
+            timerInterval = setInterval(() => {
+                timerSeconds++;
+                updateTimerDisplay();
+            }, 1000);
+        }
+
+        function clearTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        // ============================================================
+        //  Canvas 绘制路径（支持外部拐点映射到边界）
+        // ============================================================
+        function resizeCanvas() {
+            const rect = boardEl.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            canvas.style.width = rect.width + 'px';
+            canvas.style.height = rect.height + 'px';
+        }
+
+        // 获取棋盘内坐标（外部拐点映射到边缘）
+        function getPointOnBoard(row, col) {
+            const rect = boardEl.getBoundingClientRect();
+            const cellWidth = rect.width / COLS;
+            const cellHeight = rect.height / ROWS;
+            // 将外部坐标映射到边界中心
+            let x, y;
+            if (col < 0) x = 0;
+            else if (col >= COLS) x = rect.width;
+            else x = col * cellWidth + cellWidth / 2;
+
+            if (row < 0) y = 0;
+            else if (row >= ROWS) y = rect.height;
+            else y = row * cellHeight + cellHeight / 2;
+
+            return { x, y };
+        }
+
+        function drawPath(path) {
+            resizeCanvas();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (!path || path.length < 2) return;
+
+            const points = path.map(([r, c]) => getPointOnBoard(r, c));
+
+            // 主发光线条
+            ctx.shadowColor = 'rgba(255, 215, 0, 0.6)';
+            ctx.shadowBlur = 18;
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = '#f7d44a';
+            ctx.beginPath();
+            ctx.moveTo(points[0].x, points[0].y);
+            for (let i = 1; i < points.length; i++) {
+                ctx.lineTo(points[i].x, points[i].y);
+            }
+            ctx.stroke();
+
+            // 细亮线
+            ctx.shadowBlur = 30;
+            ctx.shadowColor = 'rgba(255, 215, 0, 0.3)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#fffbe6';
+            ctx.beginPath();
+            ctx.moveTo(points[0].x, points[0].y);
+            for (let i = 1; i < points.length; i++) {
+                ctx.lineTo(points[i].x, points[i].y);
+            }
+            ctx.stroke();
+
+            // 在拐点画光晕（排除起点终点）
+            for (let i = 1; i < points.length - 1; i++) {
+                const p = points[i];
+                const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 14);
+                grad.addColorStop(0, 'rgba(255, 215, 0, 0.8)');
+                grad.addColorStop(0.5, 'rgba(255, 200, 50, 0.5)');
+                grad.addColorStop(1, 'rgba(255, 215, 0, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 14, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 10;
+                ctx.fillStyle = '#f7d44a';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function clearPath() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // ============================================================
+        //  路径检测（支持外部拐点）
+        // ============================================================
+
+        // 检查两点间直线是否为空（不包括端点），外部格子视为空
+        function isLineClear(r1, c1, r2, c2) {
+            if (r1 === r2) {
+                const minC = Math.min(c1, c2);
+                const maxC = Math.max(c1, c2);
+                for (let c = minC + 1; c < maxC; c++) {
+                    if (!isCellEmpty(r1, c)) return false;
+                }
+                return true;
+            } else if (c1 === c2) {
+                const minR = Math.min(r1, r2);
+                const maxR = Math.max(r1, r2);
+                for (let r = minR + 1; r < maxR; r++) {
+                    if (!isCellEmpty(r, c1)) return false;
+                }
+                return true;
+            }
+            return false;
+        }
+
+        // 直线连接
+        function findStraightPath(r1, c1, r2, c2) {
+            if ((r1 === r2 || c1 === c2) && isLineClear(r1, c1, r2, c2)) {
+                return [
+                    [r1, c1],
+                    [r2, c2]
+                ];
+            }
+            return null;
+        }
+
+        // 单弯连接，拐点可在外部
+        function findOneCornerPath(r1, c1, r2, c2) {
+            // 拐点 (r1, c2)
+            if (isCellEmpty(r1, c2) && isLineClear(r1, c1, r1, c2) && isLineClear(r1, c2, r2, c2)) {
+                return [
+                    [r1, c1],
+                    [r1, c2],
+                    [r2, c2]
+                ];
+            }
+            // 拐点 (r2, c1)
+            if (isCellEmpty(r2, c1) && isLineClear(r1, c1, r2, c1) && isLineClear(r2, c1, r2, c2)) {
+                return [
+                    [r1, c1],
+                    [r2, c1],
+                    [r2, c2]
+                ];
+            }
+            return null;
+        }
+
+        // 双弯连接（遍历外部拐点，选择最短步数）
+        function findTwoCornerPath(r1, c1, r2, c2) {
+            let bestPath = null;
+            let bestDist = Infinity;
+
+            // 垂直双弯：枚举行 r（含外部 -1 和 ROWS）
+            for (let r = -1; r <= ROWS; r++) {
+                if (r === r1 || r === r2) continue;
+                if (isCellEmpty(r, c1) && isCellEmpty(r, c2) &&
+                    isLineClear(r1, c1, r, c1) &&
+                    isLineClear(r, c1, r, c2) &&
+                    isLineClear(r, c2, r2, c2)) {
+                    const path = [
+                        [r1, c1],
+                        [r, c1],
+                        [r, c2],
+                        [r2, c2]
+                    ];
+                    // 计算路径总步数（曼哈顿距离）
+                    const dist = Math.abs(r1 - r) + Math.abs(c1 - c1) +
+                        Math.abs(r - r) + Math.abs(c1 - c2) +
+                        Math.abs(r - r2) + Math.abs(c2 - c2);
+                    if (dist < bestDist) {
+                        bestDist = dist;
+                        bestPath = path;
+                    }
+                }
+            }
+
+            // 水平双弯：枚举列 c（含外部 -1 和 COLS）
+            for (let c = -1; c <= COLS; c++) {
+                if (c === c1 || c === c2) continue;
+                if (isCellEmpty(r1, c) && isCellEmpty(r2, c) &&
+                    isLineClear(r1, c1, r1, c) &&
+                    isLineClear(r1, c, r2, c) &&
+                    isLineClear(r2, c, r2, c2)) {
+                    const path = [
+                        [r1, c1],
+                        [r1, c],
+                        [r2, c],
+                        [r2, c2]
+                    ];
+                    const dist = Math.abs(r1 - r1) + Math.abs(c1 - c) +
+                        Math.abs(r1 - r2) + Math.abs(c - c) +
+                        Math.abs(r2 - r2) + Math.abs(c - c2);
+                    if (dist < bestDist) {
+                        bestDist = dist;
+                        bestPath = path;
+                    }
+                }
+            }
+
+            return bestPath;
+        }
+
+        // 综合查找（直线 → 单弯 → 双弯最短）
+        function findPath(r1, c1, r2, c2) {
+            if (r1 === r2 && c1 === c2) return null;
+            if (!isCellEmpty(r1, c1) && !isCellEmpty(r2, c2) && grid[r1][c1] !== grid[r2][c2]) return null;
+            // 如果两点有一个为空，无效
+            if (isCellEmpty(r1, c1) || isCellEmpty(r2, c2)) return null;
+
+            const straight = findStraightPath(r1, c1, r2, c2);
+            if (straight) return straight;
+
+            const one = findOneCornerPath(r1, c1, r2, c2);
+            if (one) return one;
+
+            const two = findTwoCornerPath(r1, c1, r2, c2);
+            return two;
+        }
+
+        // ============================================================
+        //  检查是否有可消除配对
+        // ============================================================
+        function hasValidPair() {
+            const positions = [];
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (grid[r][c] !== null) positions.push([r, c]);
+                }
+            }
+            for (let i = 0; i < positions.length; i++) {
+                for (let j = i + 1; j < positions.length; j++) {
+                    const [r1, c1] = positions[i];
+                    const [r2, c2] = positions[j];
+                    if (grid[r1][c1] === grid[r2][c2]) {
+                        if (findPath(r1, c1, r2, c2)) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // ============================================================
+        //  洗牌（保留剩余图标）
+        // ============================================================
+        function shuffleRemaining() {
+            const icons = [];
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (grid[r][c] !== null) icons.push(grid[r][c]);
+                }
+            }
+            if (icons.length % 2 !== 0) return;
+            shuffleArray(icons);
+            let idx = 0;
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (grid[r][c] !== null) {
+                        grid[r][c] = icons[idx++];
+                    }
+                }
+            }
+            selected = null;
+            render();
+            clearPath();
+            if (!hasValidPair() && pairsRemaining > 0) {
+                shuffleRemaining();
+            }
+        }
+
+        // ============================================================
+        //  游戏逻辑
+        // ============================================================
+        function onCellClick(row, col) {
+            if (isProcessing || isGameOver) return;
+            if (grid[row][col] === null) return;
+
+            if (selected && selected.row === row && selected.col === col) {
+                selected = null;
+                render();
+                clearPath();
+                return;
+            }
+
+            if (!selected) {
+                selected = { row, col };
+                render();
+                clearPath();
+                return;
+            }
+
+            const r1 = selected.row,
+                c1 = selected.col;
+            const r2 = row,
+                c2 = col;
+
+            if (r1 === r2 && c1 === c2) return;
+
+            if (grid[r1][c1] !== grid[r2][c2]) {
+                selected = null;
+                render();
+                const el1 = getCellEl(r1, c1);
+                const el2 = getCellEl(r2, c2);
+                if (el1) el1.classList.add('shake');
+                if (el2) el2.classList.add('shake');
+                setTimeout(() => {
+                    if (el1) el1.classList.remove('shake');
+                    if (el2) el2.classList.remove('shake');
+                }, 400);
+                clearPath();
+                return;
+            }
+
+            const path = findPath(r1, c1, r2, c2);
+            if (!path) {
+                selected = null;
+                render();
+                const el1 = getCellEl(r1, c1);
+                const el2 = getCellEl(r2, c2);
+                if (el1) el1.classList.add('shake');
+                if (el2) el2.classList.add('shake');
+                setTimeout(() => {
+                    if (el1) el1.classList.remove('shake');
+                    if (el2) el2.classList.remove('shake');
+                }, 400);
+                clearPath();
+                return;
+            }
+
+            // 匹配成功
+            isProcessing = true;
+            if (timerSeconds === 0 && !timerInterval) startTimer();
+
+            drawPath(path);
+
+            setTimeout(() => {
+                grid[r1][c1] = null;
+                grid[r2][c2] = null;
+                pairsRemaining--;
+                selected = null;
+                isProcessing = false;
+                render();
+                clearPath();
+                pairsLeftEl.textContent = pairsRemaining;
+
+                if (pairsRemaining === 0) {
+                    clearTimer();
+                    isGameOver = true;
+                    winTimeEl.textContent = formatTime(timerSeconds);
+                    winOverlay.classList.add('show');
+                    return;
+                }
+
+                if (!hasValidPair()) {
+                    setTimeout(() => {
+                        shuffleRemaining();
+                        if (!hasValidPair() && pairsRemaining > 0) shuffleRemaining();
+                    }, 300);
+                }
+            }, 380);
+        }
+
+        // ============================================================
+        //  重新开始
+        // ============================================================
+        function restartGame() {
+            clearTimer();
+            clearPath();
+            winOverlay.classList.remove('show');
+            initGrid();
+            render();
+            if (!hasValidPair() && pairsRemaining > 0) shuffleRemaining();
+        }
+
+        // ============================================================
+        //  事件绑定 & 启动
+        // ============================================================
+        document.addEventListener('DOMContentLoaded', () => {
+            initGrid();
+            render();
+            if (!hasValidPair() && pairsRemaining > 0) shuffleRemaining();
+
+            document.getElementById('restartBtn').addEventListener('click', restartGame);
+            document.getElementById('shuffleBtn').addEventListener('click', () => {
+                if (isGameOver || pairsRemaining === 0) return;
+                shuffleRemaining();
+                if (!hasValidPair() && pairsRemaining > 0) shuffleRemaining();
+            });
+            document.getElementById('playAgainBtn').addEventListener('click', restartGame);
+
+            window.addEventListener('resize', resizeCanvas);
+            setTimeout(resizeCanvas, 50);
+            if (window.ResizeObserver) {
+                const ro = new ResizeObserver(() => resizeCanvas());
+                ro.observe(boardEl);
+            }
+        });
+
+        window.addEventListener('load', () => setTimeout(resizeCanvas, 100));
+    </script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>

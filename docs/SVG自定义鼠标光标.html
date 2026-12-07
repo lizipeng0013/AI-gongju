@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SVG自定义鼠标光标</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            cursor: none !important; /* 隐藏默认光标 */
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            color: white;
+            min-height: 100vh;
+            padding: 2rem;
+            overflow-x: hidden;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+        
+        h1 {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        
+        .content-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            margin-bottom: 3rem;
+        }
+        
+        .card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+        }
+        
+        .card h2 {
+            margin-bottom: 1rem;
+            font-size: 1.5rem;
+        }
+        
+        .card p {
+            line-height: 1.6;
+        }
+        
+        .demo-area {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 15px;
+            padding: 2rem;
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        
+        .demo-area h2 {
+            margin-bottom: 1.5rem;
+        }
+        
+        .buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            justify-content: center;
+            margin-top: 2rem;
+        }
+        
+        button {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            padding: 0.8rem 1.5rem;
+            border-radius: 50px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.05);
+        }
+        
+        .cursor {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 24px;
+            height: 24px;
+            pointer-events: none;
+            z-index: 9999;
+            transition: transform 0.1s ease;
+            transform-origin: center;
+        }
+        
+        .cursor-trail {
+            position: fixed;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.7);
+            pointer-events: none;
+            z-index: 9998;
+            transition: transform 0.2s ease, opacity 0.2s ease;
+        }
+        
+        footer {
+            text-align: center;
+            margin-top: 3rem;
+            padding-top: 2rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .cursor-selector {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 1.5rem;
+            flex-wrap: wrap;
+        }
+        
+        .cursor-option {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.2);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .cursor-option:hover {
+            transform: scale(1.1);
+            background: rgba(255, 255, 255, 0.3);
+        }
+        
+        .cursor-option.active {
+            background: rgba(255, 255, 255, 0.4);
+            transform: scale(1.15);
+        }
+        
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>SVG自定义鼠标光标</h1>
+            <p class="subtitle">这是一个使用SVG矢量图形替换默认鼠标光标的示例。尝试将鼠标移动到不同元素上，观察光标的变化效果。</p>
+        </header>
+        
+        <div class="demo-area">
+            <h2>交互演示区域</h2>
+            <p>将鼠标悬停在下面的按钮上，观察光标的变化</p>
+            <div class="buttons">
+                <button id="btn1">悬停按钮 1</button>
+                <button id="btn2">悬停按钮 2</button>
+                <button id="btn3">悬停按钮 3</button>
+                <button id="btn4">悬停按钮 4</button>
+            </div>
+        </div>
+        
+        <div class="cursor-selector">
+            <div class="cursor-option active" data-cursor="cursor1">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="10" stroke="white" stroke-width="2"/>
+                    <circle cx="12" cy="12" r="3" fill="white"/>
+                </svg>
+            </div>
+            <div class="cursor-option" data-cursor="cursor2">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" stroke="white" stroke-width="2" fill="white"/>
+                </svg>
+            </div>
+            <div class="cursor-option" data-cursor="cursor3">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM21 9V7L15 5.5V7H9V5.5L3 7V9L9 8.5V12.5L5.5 13V15L9 14.5V22H11V14L10.5 13.9L11.5 13.5V22H13V13.5L14.5 14L13.5 13.9V12.5L15 12V10.5L10.5 11.5V8.5L21 9Z" fill="white"/>
+                </svg>
+            </div>
+            <div class="cursor-option" data-cursor="cursor4">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z" stroke="white" stroke-width="2"/>
+                    <path d="M12,6L12,12L16,14" stroke="white" stroke-width="2"/>
+                </svg>
+            </div>
+        </div>
+        
+        <div class="content-grid">
+            <div class="card">
+                <h2>SVG光标优势</h2>
+                <p>SVG矢量图形可以无限缩放而不失真，非常适合用作光标。它们可以包含复杂的形状、颜色和动画效果，为网站增添独特的视觉体验。</p>
+            </div>
+            <div class="card">
+                <h2>实现原理</h2>
+                <p>通过CSS隐藏默认光标，使用JavaScript跟踪鼠标位置，然后将SVG元素定位到鼠标坐标，实现自定义光标效果。</p>
+            </div>
+            <div class="card">
+                <h2>交互反馈</h2>
+                <p>自定义光标可以根据不同交互状态改变样式，例如悬停在按钮上时改变形状或颜色，提供更好的用户体验。</p>
+            </div>
+        </div>
+        
+        <footer>
+            <p>自定义SVG光标示例 &copy; 2023</p>
+        </footer>
+    </div>
+
+    <!-- SVG光标定义 -->
+    <svg style="display: none;">
+        <!-- 光标1: 圆形靶心 -->
+        <symbol id="cursor1" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" stroke="#ffffff" stroke-width="2" fill="none"/>
+            <circle cx="12" cy="12" r="6" stroke="#ffffff" stroke-width="1.5" fill="none"/>
+            <circle cx="12" cy="12" r="3" stroke="#ffffff" stroke-width="1" fill="#ffffff"/>
+        </symbol>
+        
+        <!-- 光标2: 星星 -->
+        <symbol id="cursor2" viewBox="0 0 24 24">
+            <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" 
+                  fill="#ffcc00" stroke="#ff9900" stroke-width="1"/>
+        </symbol>
+        
+        <!-- 光标3: 锚点 -->
+        <symbol id="cursor3" viewBox="0 0 24 24">
+            <path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM21 9V7L15 5.5V7H9V5.5L3 7V9L9 8.5V12.5L5.5 13V15L9 14.5V22H11V14L10.5 13.9L11.5 13.5V22H13V13.5L14.5 14L13.5 13.9V12.5L15 12V10.5L10.5 11.5V8.5L21 9Z" 
+                  fill="#4da6ff" stroke="#0066cc" stroke-width="0.5"/>
+        </symbol>
+        
+        <!-- 光标4: 时钟 -->
+        <symbol id="cursor4" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" stroke="#ffffff" stroke-width="2" fill="#333333"/>
+            <circle cx="12" cy="12" r="1" fill="#ffffff"/>
+            <path d="M12,6L12,12L16,14" stroke="#ffffff" stroke-width="2" fill="none"/>
+        </symbol>
+    </svg>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 创建光标元素
+            const cursor = document.createElement('div');
+            cursor.className = 'cursor';
+            document.body.appendChild(cursor);
+            
+            // 创建光标轨迹元素
+            const trails = [];
+            for (let i = 0; i < 5; i++) {
+                const trail = document.createElement('div');
+                trail.className = 'cursor-trail';
+                document.body.appendChild(trail);
+                trails.push({
+                    element: trail,
+                    x: 0,
+                    y: 0,
+                    delay: i * 0.05
+                });
+            }
+            
+            // 当前光标类型
+            let currentCursor = 'cursor1';
+            
+            // 更新光标SVG
+            function updateCursor() {
+                cursor.innerHTML = '';
+                const useElem = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+                useElem.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', `#${currentCursor}`);
+                
+                const svgElem = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                svgElem.setAttribute('viewBox', '0 0 24 24');
+                svgElem.setAttribute('width', '24');
+                svgElem.setAttribute('height', '24');
+                svgElem.appendChild(useElem);
+                
+                cursor.appendChild(svgElem);
+            }
+            
+            // 初始化光标
+            updateCursor();
+            
+            // 鼠标移动事件
+            document.addEventListener('mousemove', function(e) {
+                // 更新主光标位置
+                cursor.style.left = e.clientX + 'px';
+                cursor.style.top = e.clientY + 'px';
+                
+                // 更新轨迹位置
+                trails.forEach((trail, index) => {
+                    setTimeout(() => {
+                        trail.x = e.clientX;
+                        trail.y = e.clientY;
+                        trail.element.style.left = trail.x + 'px';
+                        trail.element.style.top = trail.y + 'px';
+                        trail.element.style.opacity = '1';
+                        
+                        // 逐渐淡化轨迹
+                        setTimeout(() => {
+                            trail.element.style.opacity = '0';
+                        }, 200);
+                    }, index * 30);
+                });
+            });
+            
+            // 按钮悬停效果
+            const buttons = document.querySelectorAll('button');
+            buttons.forEach(button => {
+                button.addEventListener('mouseenter', function() {
+                    cursor.style.transform = 'scale(1.5)';
+                });
+                
+                button.addEventListener('mouseleave', function() {
+                    cursor.style.transform = 'scale(1)';
+                });
+            });
+            
+            // 卡片悬停效果
+            const cards = document.querySelectorAll('.card');
+            cards.forEach(card => {
+                card.addEventListener('mouseenter', function() {
+                    cursor.style.transform = 'scale(1.3) rotate(15deg)';
+                });
+                
+                card.addEventListener('mouseleave', function() {
+                    cursor.style.transform = 'scale(1) rotate(0deg)';
+                });
+            });
+            
+            // 光标选择器
+            const cursorOptions = document.querySelectorAll('.cursor-option');
+            cursorOptions.forEach(option => {
+                option.addEventListener('click', function() {
+                    // 移除所有active类
+                    cursorOptions.forEach(opt => opt.classList.remove('active'));
+                    
+                    // 添加active类到当前选项
+                    this.classList.add('active');
+                    
+                    // 更新光标
+                    currentCursor = this.getAttribute('data-cursor');
+                    updateCursor();
+                });
+            });
+            
+            // 窗口失去焦点时隐藏光标
+            window.addEventListener('blur', function() {
+                cursor.style.opacity = '0';
+                trails.forEach(trail => {
+                    trail.element.style.opacity = '0';
+                });
+            });
+            
+            // 窗口获得焦点时显示光标
+            window.addEventListener('focus', function() {
+                cursor.style.opacity = '1';
+            });
+        });
+    </script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>

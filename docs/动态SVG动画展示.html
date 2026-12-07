@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>动态SVG动画展示</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #1a2a6c);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem;
+            color: #fff;
+            overflow-x: hidden;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+            max-width: 800px;
+        }
+        
+        h1 {
+            font-size: 3rem;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+            background: linear-gradient(45deg, #ff8a00, #e52e71, #22c1c3);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            animation: titleGlow 3s infinite alternate;
+        }
+        
+        @keyframes titleGlow {
+            0% { text-shadow: 0 0 10px rgba(255, 138, 0, 0.5); }
+            50% { text-shadow: 0 0 20px rgba(229, 46, 113, 0.7); }
+            100% { text-shadow: 0 0 15px rgba(34, 193, 195, 0.6); }
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-bottom: 1.5rem;
+        }
+        
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 2rem;
+            max-width: 1200px;
+            margin-bottom: 2rem;
+        }
+        
+        .card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            transition: transform 0.3s ease;
+            width: 350px;
+        }
+        
+        .card:hover {
+            transform: translateY(-10px) scale(1.02);
+        }
+        
+        .card h2 {
+            text-align: center;
+            margin-bottom: 1rem;
+            color: #ffcc00;
+        }
+        
+        .svg-container {
+            width: 100%;
+            height: 300px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 1rem;
+            border-radius: 10px;
+            overflow: hidden;
+            background: rgba(0, 0, 0, 0.2);
+        }
+        
+        .description {
+            line-height: 1.6;
+            font-size: 0.95rem;
+            text-align: center;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-top: 1rem;
+        }
+        
+        button {
+            background: linear-gradient(45deg, #ff8a00, #e52e71);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+        
+        button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.4);
+        }
+        
+        button:active {
+            transform: translateY(1px);
+        }
+        
+        footer {
+            margin-top: auto;
+            text-align: center;
+            padding: 1rem;
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .card {
+                width: 90%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>动态SVG动画展示</h1>
+        <p class="subtitle">探索SVG的强大功能与动画效果</p>
+    </header>
+    
+    <div class="container">
+        <div class="card">
+            <h2>旋转的几何图形</h2>
+            <div class="svg-container">
+                <svg width="280" height="280" viewBox="0 0 200 200">
+                    <!-- 中心六边形 -->
+                    <polygon points="100,40 140,60 140,100 100,140 60,100 60,60" fill="#ff6b6b" opacity="0.8">
+                        <animateTransform attributeName="transform" type="rotate" from="0 100 100" to="360 100 100" dur="8s" repeatCount="indefinite"/>
+                    </polygon>
+                    
+                    <!-- 外圈三角形 -->
+                    <polygon points="100,20 140,40 140,80" fill="#4ecdc4" opacity="0.7">
+                        <animateTransform attributeName="transform" type="rotate" from="0 100 100" to="360 100 100" dur="12s" repeatCount="indefinite"/>
+                    </polygon>
+                    <polygon points="160,60 180,100 160,140" fill="#4ecdc4" opacity="0.7">
+                        <animateTransform attributeName="transform" type="rotate" from="0 100 100" to="360 100 100" dur="12s" repeatCount="indefinite"/>
+                    </polygon>
+                    <polygon points="140,160 100,180 60,160" fill="#4ecdc4" opacity="0.7">
+                        <animateTransform attributeName="transform" type="rotate" from="0 100 100" to="360 100 100" dur="12s" repeatCount="indefinite"/>
+                    </polygon>
+                    <polygon points="40,140 20,100 40,60" fill="#4ecdc4" opacity="0.7">
+                        <animateTransform attributeName="transform" type="rotate" from="0 100 100" to="360 100 100" dur="12s" repeatCount="indefinite"/>
+                    </polygon>
+                    
+                    <!-- 内部圆形 -->
+                    <circle cx="100" cy="100" r="20" fill="#ffcc00" opacity="0.9">
+                        <animate attributeName="r" values="20;25;20" dur="3s" repeatCount="indefinite"/>
+                        <animate attributeName="opacity" values="0.9;0.6;0.9" dur="3s" repeatCount="indefinite"/>
+                    </circle>
+                </svg>
+            </div>
+            <p class="description">这个动画展示了SVG中的旋转和缩放效果。多边形围绕中心点旋转，而中间的圆形则进行脉动缩放。</p>
+            <div class="controls">
+                <button onclick="document.querySelector('polygon').beginElement()">重新开始</button>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>路径动画</h2>
+            <div class="svg-container">
+                <svg width="280" height="280" viewBox="0 0 200 200">
+                    <!-- 路径定义 -->
+                    <path id="motionPath" d="M30,100 Q100,30 170,100 T300,100" stroke="#6a11cb" stroke-width="2" fill="none" opacity="0.4"/>
+                    
+                    <!-- 沿着路径移动的飞船 -->
+                    <g transform="scale(0.7)">
+                        <path d="M0,0 L20,10 L0,20 L10,10 Z" fill="#ff9e00">
+                            <animateMotion dur="6s" repeatCount="indefinite">
+                                <mpath xlink:href="#motionPath"/>
+                            </animateMotion>
+                            <animateTransform attributeName="transform" type="rotate" values="0;360" dur="2s" repeatCount="indefinite" additive="sum"/>
+                        </path>
+                    </g>
+                    
+                    <!-- 沿着路径移动的星星 -->
+                    <g transform="scale(0.4)">
+                        <circle cx="0" cy="0" r="8" fill="#ffdd59">
+                            <animateMotion dur="8s" repeatCount="indefinite" begin="1s">
+                                <mpath xlink:href="#motionPath"/>
+                            </animateMotion>
+                        </circle>
+                    </g>
+                    
+                    <!-- 背景装饰 -->
+                    <circle cx="50" cy="50" r="3" fill="#ffffff">
+                        <animate attributeName="opacity" values="0.3;0.8;0.3" dur="4s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="150" cy="30" r="4" fill="#ffffff">
+                        <animate attributeName="opacity" values="0.3;0.8;0.3" dur="3s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="180" cy="170" r="3" fill="#ffffff">
+                        <animate attributeName="opacity" values="0.3;0.8;0.3" dur="5s" repeatCount="indefinite"/>
+                    </circle>
+                </svg>
+            </div>
+            <p class="description">这个动画展示了SVG路径动画功能。飞船和星星沿着预定义的贝塞尔曲线路径移动，同时飞船自身也在旋转。</p>
+            <div class="controls">
+                <button onclick="this.parentElement.parentElement.querySelector('animateMotion').beginElement()">加速</button>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>变形与渐变</h2>
+            <div class="svg-container">
+                <svg width="280" height="280" viewBox="0 0 200 200">
+                    <!-- 渐变定义 -->
+                    <defs>
+                        <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#ff416c">
+                                <animate attributeName="stop-color" values="#ff416c; #ff4b2b; #ff416c" dur="4s" repeatCount="indefinite"/>
+                            </stop>
+                            <stop offset="100%" stop-color="#ff4b2b">
+                                <animate attributeName="stop-color" values="#ff4b2b; #ff416c; #ff4b2b" dur="4s" repeatCount="indefinite"/>
+                            </stop>
+                        </linearGradient>
+                    </defs>
+                    
+                    <!-- 变形矩形 -->
+                    <rect x="50" y="50" width="100" height="100" fill="url(#gradient)" rx="10">
+                        <animate attributeName="rx" values="10;50;10" dur="5s" repeatCount="indefinite"/>
+                        <animate attributeName="width" values="100;130;100" dur="4s" repeatCount="indefinite"/>
+                        <animate attributeName="height" values="100;70;100" dur="4s" repeatCount="indefinite"/>
+                    </rect>
+                    
+                    <!-- 变形圆形 -->
+                    <circle cx="100" cy="100" r="30" fill="none" stroke="#ffffff" stroke-width="4" stroke-dasharray="5">
+                        <animate attributeName="r" values="30;50;30" dur="3s" repeatCount="indefinite"/>
+                        <animate attributeName="stroke-dashoffset" values="0;50;0" dur="4s" repeatCount="indefinite"/>
+                    </circle>
+                    
+                    <!-- 波浪线 -->
+                    <path d="M40,150 Q80,130 120,170 T200,150" stroke="#ffffff" stroke-width="2" fill="none">
+                        <animate attributeName="d" values="M40,150 Q80,130 120,170 T200,150; 
+                            M40,150 Q80,170 120,130 T200,150; 
+                            M40,150 Q80,130 120,170 T200,150" dur="5s" repeatCount="indefinite"/>
+                    </path>
+                </svg>
+            </div>
+            <p class="description">这个动画展示了SVG的形状变形和渐变效果。矩形在圆角和大小之间变换，圆形在扩张，同时应用了动态渐变效果。</p>
+            <div class="controls">
+                <button onclick="this.parentElement.parentElement.querySelector('animate').beginElement()">重置动画</button>
+            </div>
+        </div>
+    </div>
+    
+    <footer>
+        <p>SVG动画展示 | 使用纯SVG和CSS创建 | 所有动画在浏览器中实时渲染</p>
+    </footer>
+    
+    <script>
+        // 为所有SVG添加悬停交互
+        document.querySelectorAll('svg').forEach(svg => {
+            svg.addEventListener('mouseenter', () => {
+                svg.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,0.7))';
+            });
+            
+            svg.addEventListener('mouseleave', () => {
+                svg.style.filter = 'none';
+            });
+        });
+        
+        // 添加背景粒子效果
+        document.addEventListener('DOMContentLoaded', function() {
+            const container = document.querySelector('body');
+            const particleCount = 30;
+            
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.style.position = 'fixed';
+                particle.style.width = Math.random() * 5 + 2 + 'px';
+                particle.style.height = particle.style.width;
+                particle.style.background = '#ffffff';
+                particle.style.borderRadius = '50%';
+                particle.style.left = Math.random() * 100 + 'vw';
+                particle.style.top = Math.random() * 100 + 'vh';
+                particle.style.opacity = Math.random() * 0.5 + 0.1;
+                particle.style.pointerEvents = 'none';
+                particle.style.zIndex = '-1';
+                
+                // 动画
+                particle.animate([
+                    { transform: 'translateY(0px)' },
+                    { transform: `translateY(${Math.random() * 100 - 50}px) translateX(${Math.random() * 100 - 50}px)` }
+                ], {
+                    duration: Math.random() * 5000 + 5000,
+                    iterations: Infinity,
+                    direction: 'alternate',
+                    easing: 'ease-in-out'
+                });
+                
+                container.appendChild(particle);
+            }
+        });
+    </script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>

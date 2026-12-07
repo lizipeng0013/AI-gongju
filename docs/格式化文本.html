@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+  <title>文本格式化工具</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+    
+    h1 {
+      text-align: center;
+    }
+    
+    .container {
+      margin-top: 20px;
+    }
+    
+    .input-container {
+      margin-bottom: 10px;
+    }
+    
+    .input-container textarea {
+      width: 100%;
+      height: 200px;
+    }
+    
+    .output-container {
+      margin-top: 10px;
+    }
+    
+    .output-container textarea {
+      width: 100%;
+      height: 200px;
+    }
+    
+    .format-button {
+      display: block;
+      margin: 10px auto;
+      padding: 10px 20px;
+      font-size: 16px;
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    
+    .format-button:hover {
+      background-color: #45a049;
+    }
+    
+    .copy-button {
+      display: block;
+      margin: 10px auto;
+      padding: 10px 20px;
+      font-size: 16px;
+      background-color: #008CBA;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    
+    .copy-button:hover {
+      background-color: #006080;
+    }
+  </style>
+</head>
+<body>
+  <h1>文本格式化工具</h1>
+  
+  <div class="container">
+    <div class="input-container">
+      <textarea id="input-text" placeholder="在这里输入文本"></textarea>
+    </div>
+    
+    <div class="mode-container">
+      <label for="reverse-lines">行序倒过来：</label>
+      <br>
+      <input type="radio" id="reverse-lines" name="mode" value="reverse-lines" checked>
+      <br>
+      <label for="reverse-text">文字倒过来：</label>
+      <br>
+      <input type="radio" id="reverse-text" name="mode" value="reverse-text">
+    </div>
+    
+    <button class="format-button" onclick="formatText()">格式化</button>
+    
+    <div class="output-container">
+      <textarea id="output-text" placeholder="处理结果将在这里显示" readonly></textarea>
+    </div>
+    
+    <button class="copy-button" onclick="copyText()">复制结果</button>
+  </div>
+  
+  <script>
+    function formatText() {
+      var inputText = document.getElementById("input-text").value;
+      var mode = document.querySelector('input[name="mode"]:checked').value;
+      var outputText;
+      
+      if (mode === "reverse-lines") {
+        var lines = inputText.split("\n");
+        var reversedLines = lines.reverse();
+        outputText = reversedLines.join("\n");
+      } else if (mode === "reverse-text") {
+        outputText = inputText.split("").reverse().join("");
+      }
+      
+      document.getElementById("output-text").value = outputText;
+    }
+    
+    function copyText() {
+      var outputText = document.getElementById("output-text");
+      outputText.select();
+      document.execCommand("copy");
+      alert("已复制到剪贴板");
+    }
+  </script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>

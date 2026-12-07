@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SM3密码杂凑算法计算器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(to right, #4a00e0, #8e2de2);
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 26px;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .header p {
+            font-size: 15px;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .tabs {
+            display: flex;
+            margin-bottom: 25px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s;
+            border-bottom: 3px solid transparent;
+        }
+
+        .tab.active {
+            color: #4a00e0;
+            border-bottom: 3px solid #4a00e0;
+        }
+
+        .tab:hover {
+            background-color: #f5f5f5;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #555;
+        }
+
+        input, textarea, button {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 15px;
+            transition: all 0.3s;
+        }
+
+        textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #4a00e0;
+            box-shadow: 0 0 0 2px rgba(74, 0, 224, 0.1);
+        }
+
+        button {
+            background: linear-gradient(to right, #4a00e0, #8e2de2);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(74, 0, 224, 0.3);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.secondary {
+            background: linear-gradient(to right, #00b09b, #96c93d);
+        }
+
+        button.tertiary {
+            background: linear-gradient(to right, #ff9966, #ff5e62);
+        }
+
+        button.small {
+            padding: 8px 15px;
+            font-size: 14px;
+            width: auto;
+            margin-left: 10px;
+        }
+
+        /* 拖放区域样式 */
+        .file-drop-area {
+            border: 2px dashed #cbd5e0;
+            border-radius: 8px;
+            padding: 40px 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background-color: #f8fafc;
+            position: relative;
+        }
+
+        .file-drop-area:hover, .file-drop-area.dragging {
+            border-color: #4a00e0;
+            background-color: rgba(74, 0, 224, 0.05);
+        }
+
+        .file-drop-label {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            color: #555;
+            font-weight: 500;
+            pointer-events: none;
+        }
+
+        .file-icon {
+            width: 60px;
+            height: 60px;
+            fill: #4a00e0;
+        }
+
+        .file-info {
+            margin-top: 15px;
+            padding: 12px 15px;
+            background-color: rgba(74, 0, 224, 0.05);
+            border-radius: 8px;
+            border: 1px solid rgba(74, 0, 224, 0.2);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            color: #333;
+        }
+
+        .file-info svg {
+            width: 18px;
+            height: 18px;
+            fill: #4a00e0;
+        }
+
+        .file-name {
+            font-weight: 500;
+        }
+
+        .file-size {
+            color: #666;
+            margin-left: auto;
+        }
+
+        .result-area {
+            margin-top: 25px;
+            padding: 20px;
+            background-color: #f9f9f9;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .result-area h3 {
+            margin-bottom: 10px;
+            color: #4a00e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .hash-result {
+            font-family: 'Courier New', monospace;
+            word-break: break-all;
+            background-color: #fff;
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid #e0e0e0;
+            font-size: 15px;
+            margin-bottom: 15px;
+        }
+
+        .file-info {
+            background-color: #fff;
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid #e0e0e0;
+            margin-bottom: 15px;
+        }
+
+        .file-info p {
+            margin-bottom: 8px;
+        }
+
+        .progress-area {
+            margin: 15px 0;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background-color: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(to right, #4a00e0, #8e2de2);
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        .progress-text {
+            text-align: center;
+            font-size: 14px;
+            margin-top: 5px;
+            color: #666;
+        }
+
+        .error-message {
+            color: #e53935;
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #ffebee;
+            border-radius: 6px;
+            border: 1px solid #ffcdd2;
+        }
+
+        .success-message {
+            color: #43a047;
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #e8f5e9;
+            border-radius: 6px;
+            border: 1px solid #c8e6c9;
+        }
+
+        .compare-area {
+            margin-top: 15px;
+        }
+
+        .compare-result {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .compare-match {
+            background-color: #e8f5e9;
+            color: #43a047;
+            border: 1px solid #c8e6c9;
+        }
+
+        .compare-mismatch {
+            background-color: #ffebee;
+            color: #e53935;
+            border: 1px solid #ffcdd2;
+        }
+
+        .test-cases {
+            margin-top: 20px;
+        }
+
+        .test-case {
+            background-color: #f5f5f5;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border-left: 4px solid #4a00e0;
+        }
+
+        .test-case h4 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .test-case p {
+            margin-bottom: 10px;
+            color: #666;
+        }
+
+        .test-result {
+            font-family: 'Courier New', monospace;
+            background-color: #fff;
+            padding: 8px;
+            border-radius: 4px;
+            margin-top: 5px;
+            font-size: 14px;
+        }
+
+        .test-pass {
+            color: #43a047;
+            font-weight: bold;
+        }
+
+        .test-fail {
+            color: #e53935;
+            font-weight: bold;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #777;
+            font-size: 14px;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .button-group {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                border-radius: 12px;
+            }
+            
+            .header {
+                padding: 20px;
+            }
+            
+            .content {
+                padding: 20px;
+            }
+            
+            .tabs {
+                flex-direction: column;
+            }
+            
+            .tab {
+                text-align: center;
+            }
+            
+            .button-group {
+                flex-direction: column;
+            }
+            
+            button.small {
+                margin-left: 0;
+                margin-top: 10px;
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>SM3密码杂凑算法计算器</h1>
+            <p>国家标准密码杂凑算法，输出256位哈希值</p>
+        </div>
+        
+        <div class="content">
+            <div class="tabs">
+                <div class="tab active" data-tab="string">字符串哈希</div>
+                <div class="tab" data-tab="file">文件哈希</div>
+                <div class="tab" data-tab="test">算法测试</div>
+            </div>
+            
+            <div class="tab-content active" id="string-tab">
+                <div class="input-group">
+                    <label for="input-text">输入文本</label>
+                    <textarea id="input-text" placeholder="请输入要计算SM3哈希值的字符串..."></textarea>
+                </div>
+                <button id="calculate-string">计算SM3哈希值</button>
+                
+                <div class="result-area" id="string-result-area" style="display: none;">
+                    <h3>SM3哈希结果
+                        <div>
+                            <button class="small tertiary" id="toggle-case-string">切换大写</button>
+                            <button class="small secondary" id="copy-string-result">复制结果</button>
+                        </div>
+                    </h3>
+                    <div class="hash-result" id="string-hash-result"></div>
+                    <div class="success-message" id="string-success-message" style="display: none;">计算完成！</div>
+                </div>
+            </div>
+            
+            <div class="tab-content" id="file-tab">
+                <div class="input-group">
+                    <label for="input-file">选择文件</label>
+                    <div class="file-drop-area" id="file-drop-area">
+                        <div class="file-drop-label">
+                            <svg class="file-icon" viewBox="0 0 24 24">
+                                <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/>
+                            </svg>
+                            <div>点击选择或拖放文件到这里</div>
+                            <div style="font-size: 14px; margin-top: 5px; color: #666;">支持任何类型的文件</div>
+                        </div>
+                    </div>
+                    <div id="file-info" class="file-info" style="display: none;">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
+                        </svg>
+                        <span class="file-name" id="file-name">未选择文件</span>
+                        <span class="file-size" id="file-size"></span>
+                    </div>
+                </div>
+                
+                <div class="progress-area" id="file-progress" style="display: none;">
+                    <div class="progress-text" id="progress-stage">准备中...</div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill"></div>
+                    </div>
+                    <div class="progress-text" id="progress-text">0%</div>
+                </div>
+                
+                <button id="calculate-file">计算SM3哈希值</button>
+                
+                <div class="result-area" id="file-result-area" style="display: none;">
+                    <h3>SM3哈希结果
+                        <div>
+                            <button class="small tertiary" id="toggle-case-file">切换大写</button>
+                            <button class="small secondary" id="copy-file-result">复制结果</button>
+                        </div>
+                    </h3>
+                    
+                    <div class="file-info" id="file-info-result">
+                        <p><strong>文件名:</strong> <span id="file-result-name"></span></p>
+                        <p><strong>文件大小:</strong> <span id="file-result-size"></span></p>
+                    </div>
+                    
+                    <div class="hash-result" id="file-hash-result"></div>
+                    <div class="success-message" id="file-success-message" style="display: none;">计算完成！</div>
+                    
+                    <div class="compare-area">
+                        <label for="file-compare-hash">与预期哈希值比较：</label>
+                        <div style="display: flex; margin-top: 5px;">
+                            <input type="text" id="file-compare-hash" placeholder="输入预期的SM3哈希值" style="flex: 1; margin-right: 10px;">
+                            <button class="small" id="compare-file-hash">比较</button>
+                        </div>
+                        <div id="file-compare-result" class="compare-result" style="display: none;"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="tab-content" id="test-tab">
+                <div class="input-group">
+                    <h3>SM3算法测试</h3>
+                    <p>点击下方按钮运行标准测试用例，验证SM3算法的正确性。</p>
+                </div>
+                
+                <button id="run-tests">运行测试</button>
+                
+                <div class="test-cases" id="test-results" style="display: none;">
+                    <h3>测试结果</h3>
+                    <div id="test-cases-container"></div>
+                </div>
+                
+                <div class="result-area" id="test-result-area" style="display: none;">
+                    <h3>测试摘要
+                        <button class="small secondary" id="copy-test-results">复制结果</button>
+                    </h3>
+                    <div class="hash-result" id="test-summary"></div>
+                </div>
+            </div>
+            
+            <div class="error-message" id="error-message" style="display: none;"></div>
+        </div>
+        
+        <div class="footer">
+            <p>基于国家密码管理局发布的SM3密码杂凑算法标准实现</p>
+        </div>
+    </div>
+
+    <script>
+        // 修复后的SM3算法实现 - 支持流式处理大文件
+        class SM3 {
+            constructor() {
+                this.reset();
+            }
+            
+            reset() {
+                // 初始值IV (8个32位字)
+                this.V = [
+                    0x7380166f, 0x4914b2b9, 0x172442d7, 0xda8a0600,
+                    0xa96f30bc, 0x163138aa, 0xe38dee4d, 0xb0fb0e4e
+                ];
+                
+                // 常量Tj
+                this.Tj = new Array(64);
+                for (let j = 0; j < 16; j++) {
+                    this.Tj[j] = 0x79cc4519;
+                }
+                for (let j = 16; j < 64; j++) {
+                    this.Tj[j] = 0x7a879d8a;
+                }
+                
+                // 用于增量计算的缓冲区
+                this.buffer = new Uint8Array(64);
+                this.bufferLength = 0;
+                this.totalLength = 0;
+                this.finalized = false;
+            }
+            
+            // 循环左移
+            rotl(x, n) {
+                n %= 32;
+                return ((x << n) | (x >>> (32 - n))) >>> 0;
+            }
+            
+            // 布尔函数FFj
+            FFj(X, Y, Z, j) {
+                if (j >= 0 && j <= 15) {
+                    return X ^ Y ^ Z;
+                } else if (j >= 16 && j <= 63) {
+                    return (X & Y) | (X & Z) | (Y & Z);
+                }
+                return 0;
+            }
+            
+            // 布尔函数GGj
+            GGj(X, Y, Z, j) {
+                if (j >= 0 && j <= 15) {
+                    return X ^ Y ^ Z;
+                } else if (j >= 16 && j <= 63) {
+                    return (X & Y) | (~X & Z);
+                }
+                return 0;
+            }
+            
+            // 置换函数P0
+            P0(X) {
+                return X ^ this.rotl(X, 9) ^ this.rotl(X, 17);
+            }
+            
+            // 置换函数P1
+            P1(X) {
+                return X ^ this.rotl(X, 15) ^ this.rotl(X, 23);
+            }
+            
+            // 处理一个64字节块
+            processBlock(block) {
+                const W = new Array(68);
+                const W1 = new Array(64);
+                
+                // 将消息分组B划分为16个字W0, W1, ..., W15
+                const view = new DataView(block.buffer, block.byteOffset, 64);
+                for (let i = 0; i < 16; i++) {
+                    W[i] = view.getUint32(i * 4, false);
+                }
+                
+                // 扩展生成W16到W67
+                for (let j = 16; j < 68; j++) {
+                    W[j] = this.P1(W[j-16] ^ W[j-9] ^ this.rotl(W[j-3], 15)) 
+                            ^ this.rotl(W[j-13], 7) 
+                            ^ W[j-6];
+                }
+                
+                // 计算W'0到W'63
+                for (let j = 0; j < 64; j++) {
+                    W1[j] = W[j] ^ W[j+4];
+                }
+
+                let A = this.V[0], B = this.V[1], C = this.V[2], D = this.V[3];
+                let E = this.V[4], F = this.V[5], G = this.V[6], H = this.V[7];
+                
+                for (let j = 0; j < 64; j++) {
+                    const SS1 = this.rotl(
+                        (this.rotl(A, 12) + E + this.rotl(this.Tj[j], j % 32)) >>> 0, 
+                        7
+                    );
+                    
+                    const SS2 = SS1 ^ this.rotl(A, 12);
+                    
+                    const TT1 = (this.FFj(A, B, C, j) + D + SS2 + W1[j]) >>> 0;
+                    const TT2 = (this.GGj(E, F, G, j) + H + SS1 + W[j]) >>> 0;
+                    
+                    D = C;
+                    C = this.rotl(B, 9);
+                    B = A;
+                    A = TT1;
+                    H = G;
+                    G = this.rotl(F, 19);
+                    F = E;
+                    E = this.P0(TT2);
+                }
+                
+                // 更新V
+                this.V[0] = (this.V[0] ^ A) >>> 0;
+                this.V[1] = (this.V[1] ^ B) >>> 0;
+                this.V[2] = (this.V[2] ^ C) >>> 0;
+                this.V[3] = (this.V[3] ^ D) >>> 0;
+                this.V[4] = (this.V[4] ^ E) >>> 0;
+                this.V[5] = (this.V[5] ^ F) >>> 0;
+                this.V[6] = (this.V[6] ^ G) >>> 0;
+                this.V[7] = (this.V[7] ^ H) >>> 0;
+            }
+            
+            // 更新哈希状态（增量计算）
+            update(data) {
+                if (this.finalized) {
+                    throw new Error("SM3 has already been finalized");
+                }
+                
+                let offset = 0;
+                const dataLength = data.length;
+                this.totalLength += dataLength;
+                
+                // 如果有之前缓冲的数据，先处理
+                if (this.bufferLength > 0) {
+                    const needed = 64 - this.bufferLength;
+                    const toCopy = Math.min(needed, dataLength);
+                    
+                    this.buffer.set(data.subarray(0, toCopy), this.bufferLength);
+                    this.bufferLength += toCopy;
+                    offset += toCopy;
+                    
+                    // 如果缓冲区满了，处理这个块
+                    if (this.bufferLength === 64) {
+                        this.processBlock(this.buffer);
+                        this.bufferLength = 0;
+                    }
+                }
+                
+                // 处理完整的数据块
+                while (offset + 64 <= dataLength) {
+                    this.processBlock(data.subarray(offset, offset + 64));
+                    offset += 64;
+                }
+                
+                // 将剩余数据存入缓冲区
+                if (offset < dataLength) {
+                    const remaining = dataLength - offset;
+                    this.buffer.set(data.subarray(offset, offset + remaining));
+                    this.bufferLength = remaining;
+                }
+            }
+            
+            // 完成哈希计算，返回结果
+            finalize() {
+                if (this.finalized) {
+                    throw new Error("SM3 has already been finalized");
+                }
+                
+                this.finalized = true;
+                
+                // 计算总比特长度
+                const totalBits = this.totalLength * 8;
+                
+                // 添加填充位"1"
+                if (this.bufferLength < 56) {
+                    // 有足够空间存放长度信息
+                    const padded = new Uint8Array(64);
+                    padded.set(this.buffer.subarray(0, this.bufferLength), 0);
+                    padded[this.bufferLength] = 0x80;
+                    
+                    // 添加长度信息（64位大端序）
+                    const view = new DataView(padded.buffer);
+                    view.setUint32(56, Math.floor(totalBits / 0x100000000), false);
+                    view.setUint32(60, totalBits & 0xffffffff, false);
+                    
+                    this.processBlock(padded.subarray(0, 64));
+                } else {
+                    // 需要两个块
+                    const padded1 = new Uint8Array(64);
+                    const padded2 = new Uint8Array(64);
+                    
+                    padded1.set(this.buffer.subarray(0, this.bufferLength), 0);
+                    padded1[this.bufferLength] = 0x80;
+                    
+                    this.processBlock(padded1);
+                    
+                    // 第二个块全部为0，除了最后8字节的长度信息
+                    const view = new DataView(padded2.buffer);
+                    view.setUint32(56, Math.floor(totalBits / 0x100000000), false);
+                    view.setUint32(60, totalBits & 0xffffffff, false);
+                    
+                    this.processBlock(padded2);
+                }
+                
+                // 转换为16进制字符串
+                let result = '';
+                for (let i = 0; i < 8; i++) {
+                    result += this.V[i].toString(16).padStart(8, '0');
+                }
+                
+                return result;
+            }
+            
+            // 计算字符串的SM3哈希
+            sm3(str) {
+                this.reset();
+                const encoder = new TextEncoder();
+                const data = encoder.encode(str);
+                this.update(data);
+                return this.finalize();
+            }
+            
+            // 计算字节数组的SM3哈希（一次性计算）
+            sm3Bytes(data) {
+                this.reset();
+                this.update(data);
+                return this.finalize();
+            }
+            
+            // 流式处理文件
+            async sm3File(file, progressCallback = null) {
+                this.reset();
+                
+                const chunkSize = 10 * 1024 * 1024; // 10MB chunks
+                const fileSize = file.size;
+                let bytesProcessed = 0;
+                
+                // 更新进度
+                if (progressCallback) {
+                    progressCallback(0, '读取文件...');
+                }
+                
+                for (let offset = 0; offset < fileSize; offset += chunkSize) {
+                    const chunk = file.slice(offset, Math.min(offset + chunkSize, fileSize));
+                    const arrayBuffer = await chunk.arrayBuffer();
+                    const data = new Uint8Array(arrayBuffer);
+                    
+                    this.update(data);
+                    bytesProcessed += data.length;
+                    
+                    // 更新进度
+                    if (progressCallback) {
+                        const progress = (bytesProcessed / fileSize) * 100;
+                        progressCallback(progress, '计算哈希...');
+                    }
+                }
+                
+                // 最终处理
+                const result = this.finalize();
+                
+                if (progressCallback) {
+                    progressCallback(100, '完成!');
+                }
+                
+                return result;
+            }
+        }
+
+        // 页面交互逻辑
+        document.addEventListener('DOMContentLoaded', function() {
+            const sm3 = new SM3();
+            const tabs = document.querySelectorAll('.tab');
+            const tabContents = document.querySelectorAll('.tab-content');
+            const inputText = document.getElementById('input-text');
+            const fileDropArea = document.getElementById('file-drop-area');
+            const fileInfo = document.getElementById('file-info');
+            const fileName = document.getElementById('file-name');
+            const fileSize = document.getElementById('file-size');
+            const fileProgress = document.getElementById('file-progress');
+            const progressFill = document.getElementById('progress-fill');
+            const progressText = document.getElementById('progress-text');
+            const progressStage = document.getElementById('progress-stage');
+            const calculateStringBtn = document.getElementById('calculate-string');
+            const calculateFileBtn = document.getElementById('calculate-file');
+            const runTestsBtn = document.getElementById('run-tests');
+            
+            // 结果区域
+            const stringResultArea = document.getElementById('string-result-area');
+            const stringHashResult = document.getElementById('string-hash-result');
+            const stringSuccessMessage = document.getElementById('string-success-message');
+            
+            const fileResultArea = document.getElementById('file-result-area');
+            const fileHashResult = document.getElementById('file-hash-result');
+            const fileInfoResult = document.getElementById('file-info-result');
+            const fileResultName = document.getElementById('file-result-name');
+            const fileResultSize = document.getElementById('file-result-size');
+            const fileSuccessMessage = document.getElementById('file-success-message');
+            
+            const testResults = document.getElementById('test-results');
+            const testCasesContainer = document.getElementById('test-cases-container');
+            const testResultArea = document.getElementById('test-result-area');
+            const testSummary = document.getElementById('test-summary');
+            
+            const errorMessage = document.getElementById('error-message');
+            
+            // 复制按钮
+            const copyStringResult = document.getElementById('copy-string-result');
+            const copyFileResult = document.getElementById('copy-file-result');
+            const copyTestResults = document.getElementById('copy-test-results');
+            
+            // 大小写切换按钮
+            const toggleCaseString = document.getElementById('toggle-case-string');
+            const toggleCaseFile = document.getElementById('toggle-case-file');
+            
+            // 比较功能
+            const compareFileHash = document.getElementById('compare-file-hash');
+            const fileCompareHash = document.getElementById('file-compare-hash');
+            const fileCompareResult = document.getElementById('file-compare-result');
+            
+            let selectedFile = null;
+            let currentResults = {
+                string: null,
+                file: null,
+                test: null
+            };
+            
+            // 大小写状态
+            let caseState = {
+                string: 'lower',
+                file: 'lower'
+            };
+            
+            // 标签切换
+            tabs.forEach(tab => {
+                tab.addEventListener('click', function() {
+                    const tabId = this.getAttribute('data-tab');
+                    
+                    // 更新标签状态
+                    tabs.forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    // 更新内容显示
+                    tabContents.forEach(content => {
+                        content.classList.remove('active');
+                    });
+                    document.getElementById(`${tabId}-tab`).classList.add('active');
+                    
+                    // 显示该选项卡保存的结果
+                    showSavedResults(tabId);
+                    
+                    // 隐藏错误信息
+                    hideError();
+                });
+            });
+            
+            // 拖放文件处理
+            fileDropArea.addEventListener('click', function() {
+                // 创建隐藏的文件输入元素
+                const fileInput = document.createElement('input');
+                fileInput.type = 'file';
+                fileInput.style.display = 'none';
+                document.body.appendChild(fileInput);
+                
+                fileInput.addEventListener('change', function() {
+                    if (this.files.length > 0) {
+                        handleFileSelect(this.files[0]);
+                    }
+                    document.body.removeChild(fileInput);
+                });
+                
+                fileInput.click();
+            });
+            
+            fileDropArea.addEventListener('dragenter', function(e) {
+                e.preventDefault();
+                this.classList.add('dragging');
+            });
+            
+            fileDropArea.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                this.classList.add('dragging');
+            });
+            
+            fileDropArea.addEventListener('dragleave', function(e) {
+                e.preventDefault();
+                // 只有当鼠标离开文件拖放区域时才移除dragging类
+                if (!fileDropArea.contains(e.relatedTarget)) {
+                    fileDropArea.classList.remove('dragging');
+                }
+            });
+            
+            fileDropArea.addEventListener('drop', function(e) {
+                e.preventDefault();
+                this.classList.remove('dragging');
+                
+                if (e.dataTransfer.files.length > 0) {
+                    handleFileSelect(e.dataTransfer.files[0]);
+                }
+            });
+            
+            // 处理文件选择
+            function handleFileSelect(file) {
+                selectedFile = file;
+                updateFileInfo(file);
+                hideResult('file');
+                hideError();
+            }
+            
+            // 计算字符串哈希
+            calculateStringBtn.addEventListener('click', function() {
+                const text = inputText.value.trim();
+                
+                if (!text) {
+                    showError('请输入要计算哈希值的字符串！');
+                    return;
+                }
+                
+                hideError();
+                
+                try {
+                    const result = sm3.sm3(text);
+                    currentResults.string = result;
+                    caseState.string = 'lower';
+                    toggleCaseString.textContent = '切换大写';
+                    showResult('string', result);
+                    
+                    // 测试输出
+                    console.log(`字符串: "${text}"`);
+                    console.log(`SM3哈希: ${result}`);
+                } catch (e) {
+                    showError('计算过程中发生错误：' + e.message);
+                    console.error(e);
+                }
+            });
+            
+            // 计算文件哈希
+            calculateFileBtn.addEventListener('click', async function() {
+                if (!selectedFile) {
+                    showError('请选择要计算哈希值的文件！');
+                    return;
+                }
+                
+                hideError();
+                fileProgress.style.display = 'block';
+                hideResult('file');
+                
+                try {
+                    // 更新进度显示
+                    const updateProgress = (progress, stage) => {
+                        progressFill.style.width = `${progress}%`;
+                        progressText.textContent = `${progress.toFixed(1)}%`;
+                        progressStage.textContent = stage;
+                    };
+                    
+                    // 计算哈希
+                    const result = await sm3.sm3File(selectedFile, updateProgress);
+                    currentResults.file = result;
+                    caseState.file = 'lower';
+                    toggleCaseFile.textContent = '切换大写';
+                    showResult('file', result, selectedFile);
+                    
+                    // 隐藏进度条
+                    setTimeout(() => {
+                        fileProgress.style.display = 'none';
+                    }, 500);
+                    
+                } catch (e) {
+                    showError('计算过程中发生错误：' + e.message);
+                    fileProgress.style.display = 'none';
+                    console.error(e);
+                }
+            });
+            
+            // 运行测试
+            runTestsBtn.addEventListener('click', function() {
+                hideError();
+                runTests();
+            });
+            
+            // 复制结果
+            copyStringResult.addEventListener('click', function() {
+                copyToClipboard(stringHashResult.textContent);
+                showTemporaryMessage(this, '已复制!');
+            });
+            
+            copyFileResult.addEventListener('click', function() {
+                copyToClipboard(fileHashResult.textContent);
+                showTemporaryMessage(this, '已复制!');
+            });
+            
+            copyTestResults.addEventListener('click', function() {
+                const testText = generateTestReport();
+                copyToClipboard(testText);
+                showTemporaryMessage(this, '已复制!');
+            });
+            
+            // 大小写切换
+            toggleCaseString.addEventListener('click', function() {
+                if (currentResults.string) {
+                    if (caseState.string === 'lower') {
+                        stringHashResult.textContent = currentResults.string.toUpperCase();
+                        caseState.string = 'upper';
+                        this.textContent = '切换小写';
+                    } else {
+                        stringHashResult.textContent = currentResults.string.toLowerCase();
+                        caseState.string = 'lower';
+                        this.textContent = '切换大写';
+                    }
+                }
+            });
+            
+            toggleCaseFile.addEventListener('click', function() {
+                if (currentResults.file) {
+                    if (caseState.file === 'lower') {
+                        fileHashResult.textContent = currentResults.file.toUpperCase();
+                        caseState.file = 'upper';
+                        this.textContent = '切换小写';
+                    } else {
+                        fileHashResult.textContent = currentResults.file.toLowerCase();
+                        caseState.file = 'lower';
+                        this.textContent = '切换大写';
+                    }
+                }
+            });
+            
+            // 比较文件哈希值
+            compareFileHash.addEventListener('click', function() {
+                const expectedHash = fileCompareHash.value.trim();
+                if (!expectedHash) {
+                    showError('请输入要比较的哈希值！');
+                    return;
+                }
+                
+                if (!currentResults.file) {
+                    showError('请先计算文件哈希值！');
+                    return;
+                }
+                
+                const isMatch = currentResults.file.toLowerCase() === expectedHash.toLowerCase();
+                fileCompareResult.textContent = isMatch ? '哈希值匹配！' : '哈希值不匹配！';
+                fileCompareResult.className = isMatch ? 'compare-result compare-match' : 'compare-result compare-mismatch';
+                fileCompareResult.style.display = 'block';
+            });
+            
+            // 辅助函数
+            function formatFileSize(bytes) {
+                if (bytes === 0) return '0 Bytes';
+                const k = 1024;
+                const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+            }
+            
+            function updateFileInfo(file) {
+                if (file) {
+                    fileName.textContent = file.name;
+                    fileSize.textContent = formatFileSize(file.size);
+                    fileInfo.style.display = 'flex';
+                } else {
+                    fileInfo.style.display = 'none';
+                }
+            }
+            
+            function showResult(type, result, file = null) {
+                const resultArea = document.getElementById(`${type}-result-area`);
+                const hashResult = document.getElementById(`${type}-hash-result`);
+                const successMessage = document.getElementById(`${type}-success-message`);
+                
+                hashResult.textContent = result;
+                successMessage.style.display = 'block';
+                resultArea.style.display = 'block';
+                
+                // 如果是文件哈希，显示文件信息
+                if (type === 'file' && file) {
+                    fileResultName.textContent = file.name;
+                    fileResultSize.textContent = formatFileSize(file.size);
+                    fileInfoResult.style.display = 'block';
+                }
+            }
+            
+            function hideResult(type) {
+                const resultArea = document.getElementById(`${type}-result-area`);
+                if (resultArea) {
+                    resultArea.style.display = 'none';
+                }
+                
+                // 如果是文件哈希，隐藏文件信息
+                if (type === 'file') {
+                    fileInfoResult.style.display = 'none';
+                }
+            }
+            
+            function showSavedResults(tabId) {
+                if (currentResults[tabId]) {
+                    showResult(tabId, currentResults[tabId]);
+                } else if (tabId === 'test' && testResults.style.display === 'block') {
+                    testResults.style.display = 'block';
+                    testResultArea.style.display = 'block';
+                }
+            }
+            
+            function showError(message) {
+                errorMessage.textContent = message;
+                errorMessage.style.display = 'block';
+            }
+            
+            function hideError() {
+                errorMessage.style.display = 'none';
+            }
+            
+            function copyToClipboard(text) {
+                navigator.clipboard.writeText(text).then(() => {
+                    console.log('文本已复制到剪贴板');
+                }).catch(err => {
+                    console.error('复制失败: ', err);
+                    // 降级方案
+                    const textArea = document.createElement('textarea');
+                    textArea.value = text;
+                    document.body.appendChild(textArea);
+                    textArea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(textArea);
+                });
+            }
+            
+            function showTemporaryMessage(button, message) {
+                const originalText = button.textContent;
+                button.textContent = message;
+                setTimeout(() => {
+                    button.textContent = originalText;
+                }, 2000);
+            }
+            
+			// 测试函数
+			function runTests() {
+				testResults.style.display = 'block';
+				testResultArea.style.display = 'block';
+				testCasesContainer.innerHTML = '';
+				
+				console.log("测试SM3算法:");
+				
+				// 测试标准测试向量
+				const testCases = [
+					{
+						name: "标准测试用例1",
+						input: "abc",
+						expected: "66c7f0f462eeedd9d1f2d46bdc10e4e24167c4875cf2f7a2297da02b8f4ba8e0"
+					},
+					{
+						name: "标准测试用例2",
+						input: "abcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcd",
+						expected: "debe9ff92275b8a138604889c18e5a4d6fdb70e5387e5765293dcba39c0c5732"
+					},
+					{
+						name: "空字符串",
+						input: "",
+						expected: "1ab21d8355cfa17f8e61194831e81a8f22bec8c728fefb747ed035eb5082aa2b"
+					},
+					{
+						name: "中文字符测试",
+						input: "中文测试",
+						expected: "ac85a5ef8576c66e75c36f037aaf89bf3cbb3e2745e595bb47b47ea53f30f838"
+					}
+				];
+				
+				let passed = 0;
+				let failed = 0;
+				
+				testCases.forEach((testCase, index) => {
+					const result = sm3.sm3(testCase.input);
+					const isPassed = result === testCase.expected;
+					
+					if (isPassed) passed++;
+					else failed++;
+					
+					const testCaseElement = document.createElement('div');
+					testCaseElement.className = 'test-case';
+					testCaseElement.innerHTML = `
+						<h4>${testCase.name} ${isPassed ? '<span class="test-pass">✓ 通过</span>' : '<span class="test-fail">✗ 失败</span>'}</h4>
+						<p><strong>输入:</strong></p>
+						<div class="hash-result" style="margin-bottom: 10px;">${testCase.input}</div>
+						<p><strong>预期:</strong></p>
+						<div class="hash-result" style="margin-bottom: 10px;">${testCase.expected}</div>
+						<p><strong>实际:</strong></p>
+						<div class="hash-result">${result}</div>
+					`;
+					
+					testCasesContainer.appendChild(testCaseElement);
+					
+					console.log(`测试 ${testCase.name}: ${isPassed ? '通过' : '失败'}`);
+					console.log(`输入: '${testCase.input}'`);
+					console.log(`预期: ${testCase.expected}`);
+					console.log(`实际: ${result}`);
+					console.log('');
+				});
+				
+				// 显示测试摘要 - 使用HTML换行
+				const summary = `SM3算法测试完成<br>通过: ${passed}/${testCases.length}<br>失败: ${failed}/${testCases.length}<br>成功率: ${(passed/testCases.length*100).toFixed(1)}%`;
+				testSummary.innerHTML = summary;
+				
+				// 同时保存纯文本版本用于复制
+				currentResults.test = `SM3算法测试完成\n通过: ${passed}/${testCases.length}\n失败: ${failed}/${testCases.length}\n成功率: ${(passed/testCases.length*100).toFixed(1)}%`;
+			}
+            
+			function generateTestReport() {
+				const testCases = document.querySelectorAll('.test-case');
+				let report = "SM3算法测试报告\n\n";
+				
+				testCases.forEach(testCase => {
+					const title = testCase.querySelector('h4').textContent.replace(/✓ 通过|✗ 失败/g, '').trim();
+					const inputs = testCase.querySelectorAll('.hash-result');
+					
+					report += title + '\n';
+					report += '输入: ' + inputs[0].textContent + '\n';
+					report += '预期: ' + inputs[1].textContent + '\n';
+					report += '实际: ' + inputs[2].textContent + '\n\n';
+				});
+				
+				report += currentResults.test; // 使用保存的纯文本版本
+				return report;
+			}
+        });
+    </script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>

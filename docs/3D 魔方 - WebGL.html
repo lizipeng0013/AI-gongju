@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3D 魔方 - WebGL Three.js</title>
+    <style>
+        /* 全局样式 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            overflow: hidden;
+            background: #111;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+        }
+
+        /* 操作提示 */
+        .hint {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.6);
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(8px);
+            padding: 10px 24px;
+            border-radius: 30px;
+            font-size: 14px;
+            letter-spacing: 0.5px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            pointer-events: none;
+            white-space: nowrap;
+            font-weight: 400;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+        .hint span {
+            display: inline-block;
+            margin: 0 6px;
+        }
+        .hint .key {
+            background: rgba(255, 255, 255, 0.12);
+            padding: 0 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            line-height: 22px;
+            margin: 0 4px;
+        }
+        @media (max-width: 600px) {
+            .hint {
+                font-size: 12px;
+                padding: 8px 16px;
+                bottom: 20px;
+                white-space: normal;
+            }
+        }
+
+        /* 加载过渡 */
+        .loader {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #111;
+            z-index: 100;
+            transition: opacity 0.8s ease;
+            pointer-events: none;
+        }
+        .loader.hidden {
+            opacity: 0;
+        }
+        .loader-inner {
+            width: 48px;
+            height: 48px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top-color: #ff6b6b;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 加载动画 -->
+    <div class="loader" id="loader">
+        <div class="loader-inner"></div>
+    </div>
+
+    <!-- 操作提示 -->
+    <div class="hint">
+        <span>🖱 拖动旋转</span>
+        <span>·</span>
+        <span>🔍 滚轮缩放</span>
+        <span>·</span>
+        <span>按 <span class="key">R</span> 重置视角</span>
+    </div>
+
+    <!-- Three.js 使用 import map -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.163.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        // ----- 导入 Three.js 核心库与扩展 -----
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // ----- 1. 场景 / 相机 / 渲染器 -----
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a1a2e);
+
+        // 添加一点雾效，增加景深感
+        scene.fog = new THREE.Fog(0x1a1a2e, 6, 12);
+
+        const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(4.2, 3.0, 5.5);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({
+            antialias: true,
+            alpha: false,
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        document.body.prepend(renderer.domElement);
+
+        // ----- 2. 灯光系统 -----
+        // 环境光提供基础照明
+        const ambientLight = new THREE.AmbientLight(0x404060, 0.5);
+        scene.add(ambientLight);
+
+        // 半球光模拟天空和地面反射
+        const hemiLight = new THREE.HemisphereLight(0x87ceeb, 0x3a1c33, 0.6);
+        scene.add(hemiLight);
+
+        // 主光 1 - 暖色，从右上前方
+        const light1 = new THREE.DirectionalLight(0xffeedd, 1.8);
+        light1.position.set(5, 8, 4);
+        light1.castShadow = true;
+        light1.shadow.mapSize.width = 1024;
+        light1.shadow.mapSize.height = 1024;
+        scene.add(light1);
+
+        // 主光 2 - 冷色，从左下后方补充
+        const light2 = new THREE.DirectionalLight(0x7799ff, 0.8);
+        light2.position.set(-4, -2, -5);
+        scene.add(light2);
+
+        // 背光强调轮廓
+        const light3 = new THREE.DirectionalLight(0xffffff, 0.3);
+        light3.position.set(-2, 1, -6);
+        scene.add(light3);
+
+        // 可选：显示光源位置（调试用，这里注释掉）
+        // const helper1 = new THREE.DirectionalLightHelper(light1, 0.3);
+        // scene.add(helper1);
+
+        // ----- 3. 魔方配置 -----
+        const CUBE_SIZE = 0.92; // 每个小块的尺寸
+        const GAP = 0.04; // 间隙
+        const SPACING = 1.0; // 中心间距
+
+        // 标准魔方颜色 (RGB 十六进制)
+        const COLORS = {
+            right: 0xC41E3A, // 红
+            left: 0xFF5800, // 橙
+            up: 0xFFFFFF, // 白
+            down: 0xFFD500, // 黄
+            front: 0x009E60, // 绿
+            back: 0x0051BA, // 蓝
+            inner: 0x1a1a1a, // 内部暗色
+            border: 0x222222, // 边框
+        };
+
+        // 材质缓存：避免重复创建相同颜色的材质
+        const materialCache = new Map();
+
+        function getMaterial(color, roughness = 0.3, metalness = 0.05) {
+            const key = `${color}_${roughness}_${metalness}`;
+            if (materialCache.has(key)) {
+                return materialCache.get(key);
+            }
+            const mat = new THREE.MeshStandardMaterial({
+                color: color,
+                roughness: roughness,
+                metalness: metalness,
+                envMapIntensity: 0.4,
+            });
+            materialCache.set(key, mat);
+            return mat;
+        }
+
+        // 创建单个小立方体
+        function createCubie(x, y, z) {
+            // 判断每个面是否暴露在外
+            const isRight = x === 1;
+            const isLeft = x === -1;
+            const isUp = y === 1;
+            const isDown = y === -1;
+            const isFront = z === 1;
+            const isBack = z === -1;
+
+            // 材质数组顺序: +x, -x, +y, -y, +z, -z
+            const materials = [
+                getMaterial(isRight ? COLORS.right : COLORS.inner),
+                getMaterial(isLeft ? COLORS.left : COLORS.inner),
+                getMaterial(isUp ? COLORS.up : COLORS.inner),
+                getMaterial(isDown ? COLORS.down : COLORS.inner),
+                getMaterial(isFront ? COLORS.front : COLORS.inner),
+                getMaterial(isBack ? COLORS.back : COLORS.inner),
+            ];
+
+            // 几何体
+            const geometry = new THREE.BoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE);
+            const mesh = new THREE.Mesh(geometry, materials);
+            mesh.position.set(x * SPACING, y * SPACING, z * SPACING);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+
+            // ---- 边框线 ----
+            const edges = new THREE.EdgesGeometry(geometry);
+            const lineMat = new THREE.LineBasicMaterial({
+                color: COLORS.border,
+                transparent: true,
+                opacity: 0.35,
+            });
+            const wireframe = new THREE.LineSegments(edges, lineMat);
+            wireframe.position.copy(mesh.position);
+
+            // 组合到一个 Group
+            const group = new THREE.Group();
+            group.add(mesh);
+            group.add(wireframe);
+
+            // 存储位置信息以便后续可能的操作
+            group.userData = { x, y, z };
+
+            return group;
+        }
+
+        // ----- 4. 构建魔方 -----
+        const cubeGroup = new THREE.Group();
+        const cubies = [];
+
+        for (let x = -1; x <= 1; x++) {
+            for (let y = -1; y <= 1; y++) {
+                for (let z = -1; z <= 1; z++) {
+                    const cubie = createCubie(x, y, z);
+                    cubeGroup.add(cubie);
+                    cubies.push(cubie);
+                }
+            }
+        }
+
+        // 稍微旋转整个魔方，让初始视角更好看
+        cubeGroup.rotation.x = 0.15;
+        cubeGroup.rotation.y = 0.4;
+        scene.add(cubeGroup);
+
+        // ----- 5. 添加一些环境点缀 (微小的星光粒子) -----
+        const starsGeometry = new THREE.BufferGeometry();
+        const starsCount = 600;
+        const positions = new Float32Array(starsCount * 3);
+        for (let i = 0; i < starsCount * 3; i++) {
+            positions[i] = (Math.random() - 0.5) * 60;
+        }
+        starsGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const starsMaterial = new THREE.PointsMaterial({
+            color: 0x8899cc,
+            size: 0.06,
+            transparent: true,
+            opacity: 0.6,
+            blending: THREE.AdditiveBlending,
+        });
+        const stars = new THREE.Points(starsGeometry, starsMaterial);
+        stars.position.y = 5;
+        scene.add(stars);
+
+        // ----- 6. 轨道控制器 -----
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.rotateSpeed = 0.8;
+        controls.zoomSpeed = 1.2;
+        controls.minDistance = 3;
+        controls.maxDistance = 15;
+        controls.target.set(0, 0, 0);
+        controls.update();
+
+        // 自动旋转
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 1.2;
+
+        // 保存初始相机位置和target，用于重置
+        const initialCameraPos = camera.position.clone();
+        const initialTarget = controls.target.clone();
+
+        // ----- 7. 键盘交互: R 重置视角 -----
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'r' || e.key === 'R') {
+                // 重置相机位置
+                camera.position.copy(initialCameraPos);
+                controls.target.copy(initialTarget);
+                controls.update();
+                // 稍微给个反馈：闪烁一下提示
+                const hint = document.querySelector('.hint');
+                hint.style.transition = 'opacity 0.1s';
+                hint.style.opacity = '0.3';
+                setTimeout(() => {
+                    hint.style.opacity = '1';
+                }, 150);
+            }
+        });
+
+        // ----- 8. 窗口自适应 -----
+        function onResize() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+        window.addEventListener('resize', onResize);
+
+        // ----- 9. 动画循环 -----
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // 更新控制器 (包含 autoRotate)
+            controls.update();
+
+            // 星星缓慢自转
+            stars.rotation.y += 0.0002;
+            stars.rotation.x += 0.00005;
+
+            renderer.render(scene, camera);
+        }
+
+        // ----- 10. 启动 -----
+        // 隐藏加载动画
+        setTimeout(() => {
+            document.getElementById('loader').classList.add('hidden');
+        }, 400);
+
+        animate();
+
+        // 暴露一些变量到控制台方便调试
+        console.log('🎲 3D 魔方已加载！');
+        console.log('💡 提示: 按 R 键重置视角');
+
+        // ----- 11. (可选) 点击魔方时暂停自动旋转 -----
+        // 用户交互时自动暂停 autoRotate，OrbitControls 已经内置了这个行为
+        // 我们额外监听一下鼠标按下/释放来微调
+        renderer.domElement.addEventListener('pointerdown', () => {
+            controls.autoRotate = false;
+        });
+        renderer.domElement.addEventListener('pointerup', () => {
+            // 延迟重新开启 autoRotate，让用户操作完再恢复
+            clearTimeout(window._autoRotateTimer);
+            window._autoRotateTimer = setTimeout(() => {
+                controls.autoRotate = true;
+            }, 3000);
+        });
+        // 如果滚轮缩放，也暂停自动旋转
+        renderer.domElement.addEventListener('wheel', () => {
+            controls.autoRotate = false;
+            clearTimeout(window._autoRotateTimer);
+            window._autoRotateTimer = setTimeout(() => {
+                controls.autoRotate = true;
+            }, 3000);
+        });
+
+        // 键盘 R 键重置时，重新开启自动旋转
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'r' || e.key === 'R') {
+                controls.autoRotate = true;
+            }
+        });
+
+        console.log('✅ 准备就绪！');
+    </script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>

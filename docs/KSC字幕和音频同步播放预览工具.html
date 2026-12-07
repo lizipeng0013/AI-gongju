@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KSC字幕和音频同步播放预览工具</title>
+    <style>
+        /* 全屏样式 */
+        #karaoke-display:-webkit-full-screen {
+            width: 100vw;
+            height: 100vh;
+            font-size: 48px;
+            background: rgba(0,0,0,0.9);
+            line-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #karaoke-display:-moz-full-screen {
+            width: 100vw;
+            height: 100vh;
+            font-size: 48px;
+            background: rgba(0,0,0,0.9);
+            line-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #karaoke-display:fullscreen {
+            width: 100vw;
+            height: 100vh;
+            font-size: 48px;
+            background: rgba(0,0,0,0.9);
+            line-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        /* 基础样式 */
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f0f0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* 拖放区域样式 */
+        .drop-zone {
+            width: 80%;
+            padding: 20px;
+            margin: 20px;
+            border: 2px dashed #007bff;
+            border-radius: 10px;
+            text-align: center;
+            color: #007bff;
+            transition: background-color 0.3s;
+        }
+
+        /* 控制面板样式 */
+        #audio-controls {
+            margin: 20px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        /* 歌词主显示区域 */
+        #karaoke-display {
+            width: 80%;
+            min-height: 100px;
+            padding: 20px;
+            background-color: #333;
+            color: #fff;
+            font-size: 24px;
+            text-align: center;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            margin: 20px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* 原有逐字动画效果 */
+        .karaoke-word {
+            display: inline-block;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            color: #fff;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+            margin: 0 2px; /* 增加字间距 */
+        }
+
+        /* 当前激活文字样式 */
+        .karaoke-word.active {
+            color: #ffdd57;
+            transform: scale(1.4);
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(255,221,87,0.5);
+        }
+
+        /* 卡拉OK扫描样式字符 */
+        .karaoke-character {
+            display: inline-block;
+            position: relative;
+            color: white;
+            text-shadow: 
+                -1px -1px 0 #000,  
+                1px -1px 0 #000,
+                -1px 1px 0 #000,
+                1px 1px 0 #000,
+                0 0 5px rgba(0, 0, 0, 0.8);
+            margin: 0 1px;
+            overflow: hidden;
+        }
+        
+        /* 扫描效果 - 使用伪元素实现从左到右的扫描 */
+        .karaoke-character::before {
+            content: attr(data-char);
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            color: #4a90e2; /* 蓝色字体 */
+            text-shadow: 
+                -1px -1px 0 white,  
+                1px -1px 0 white,
+                -1px 1px 0 white,
+                1px 1px 0 white,
+                0 0 5px rgba(0, 0, 0, 0.8); /* 白色边框效果 */
+            transition: left 0.3s linear;
+            z-index: 1;
+        }
+        
+        .karaoke-character.scanning::before {
+            left: 0%;
+        }
+        
+        .karaoke-character.completed::before {
+            left: 100%;
+            transition: none;
+        }
+
+        /* 歌词列表容器 */
+        #lyrics-list {
+            width: 80%;
+            max-height: 300px;
+            overflow-y: auto;
+            background-color: #fff;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            padding: 10px;
+            margin-bottom: 20px;
+        }
+
+        /* 歌词行样式 */
+        .lyric-line {
+            padding: 8px;
+            margin: 4px 0;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        /* 当前播放歌词行高亮 */
+        .lyric-line.active {
+            background-color: #e3f2fd;
+            color: #007bff;
+        }
+
+        /* 文件选择按钮样式 */
+        .file-input-label {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        /* 控制按钮悬停效果 */
+        .control-button:hover, .file-input-label:hover {
+            background-color: #0056b3;
+        }
+        
+        .file-info {
+            margin: 10px 0;
+            color: #666;
+            font-size: 14px;
+        }
+
+        /* 新增全屏歌词块样式 */
+        .lyric-block {
+            margin: 20px 0; /* 增加行间距 */
+            line-height: 1.5; /* 增加行高 */
+        }
+        
+        /* 样式切换按钮 */
+        .style-toggle {
+            background-color: #6c757d;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 0 10px;
+            transition: background-color 0.3s;
+        }
+        
+        .style-toggle:hover {
+            background-color: #5a6268;
+        }
+        
+        .style-toggle.active {
+            background-color: #4a90e2;
+        }
+        
+        /* 提前显示样式 */
+        .lyric-block.upcoming {
+            opacity: 0.6;
+        }
+        
+        /* 新增扫描样式歌词行 */
+        .scanning-line {
+            position: relative;
+            margin: 25px 0;
+            font-size: 1.8rem;
+            line-height: 1.5;
+            text-align: center;
+        }
+        
+        .scanning-text {
+            position: relative;
+            display: inline-block;
+        }
+        
+        .scanning-base {
+            color: #aaa;
+        }
+        
+        .scanning-highlight {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 0;
+            color: #4a90e2; /* 蓝色字体 */
+            overflow: hidden;
+            white-space: nowrap;
+            text-shadow: 
+                -1px -1px 0 white,  
+                1px -1px 0 white,
+                -1px 1px 0 white,
+                1px 1px 0 white,
+                0 0 5px rgba(0, 0, 0, 0.8); /* 白色边框效果 */
+            transition: width 0.3s linear;
+        }
+    </style>
+</head>
+<body>
+    <!-- 拖放区域 -->
+    <div class="drop-zone" id="drop-zone">
+        拖放音频/KSC文件到这里（或点击下方按钮选择）
+    </div>
+    
+    <!-- 新增文件信息显示 -->
+    <div id="file-info">
+        <div id="audio-file-info" class="file-info"></div>
+        <div id="ksc-file-info" class="file-info"></div>
+    </div>
+    
+    <!-- 文件控制区域 -->
+    <div id="audio-controls">
+        <label class="file-input-label">
+            选择音频文件
+            <input type="file" id="audio-file" hidden accept="audio/*">
+        </label>
+        <label class="file-input-label">
+            选择KSC字幕
+            <input type="file" id="ksc-file" hidden accept=".ksc">
+        </label>
+        <button class="control-button" id="play-pause">▶ 播放/暂停 (空格)</button>
+        <button class="control-button" id="fast-forward">⏩ 快进 5秒 (→)</button>
+        <button class="control-button" id="rewind">⏪ 快退 5秒 (←)</button>
+        <button class="style-toggle" id="style-toggle" data-style="original">切换样式: 逐字变色</button>
+    </div>
+
+    <!-- 歌词主显示区域 -->
+    <div id="karaoke-display"></div>
+
+    <!-- 歌词列表容器 -->
+    <div id="lyrics-list"></div>
+
+<script>
+'use strict';
+
+// ======================
+// 全局变量声明
+// ======================
+let audio = new Audio();      // 音频播放器实例
+let lyricsData = [];          // 存储解析后的歌词数据
+let currentLyricIndex = -1;   // 当前播放的歌词索引
+let currentStyle = 'original'; // 当前样式类型
+let upcomingTime = 0.8;         // 提前显示时间（秒）
+
+// ======================
+// 文件处理模块
+// ======================
+
+/**
+ * 初始化文件拖放功能
+ */
+function initDragDrop() {
+    const dropZone = document.getElementById('drop-zone');
+
+    // 拖放事件处理
+    dropZone.addEventListener('dragover', e => {
+        e.preventDefault();
+        dropZone.style.backgroundColor = '#e3f2fd';
+    });
+
+    dropZone.addEventListener('dragleave', e => {
+        e.preventDefault();
+        dropZone.style.backgroundColor = '';
+    });
+
+    dropZone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropZone.style.backgroundColor = '';
+        handleDroppedFiles(e.dataTransfer.files);
+    });
+
+    // 文件选择事件绑定
+    document.getElementById('audio-file').addEventListener('change', e => handleFile(e.target.files[0], 'audio'));
+    document.getElementById('ksc-file').addEventListener('change', e => handleFile(e.target.files[0], 'ksc'));
+}
+
+/**
+ * 处理拖放文件
+ * @param {FileList} files 拖放的文件列表
+ */
+function handleDroppedFiles(files) {
+    Array.from(files).forEach(file => {
+        if (file.type.startsWith('audio/')) {
+            handleFile(file, 'audio');
+        } else if (file.name.endsWith('.ksc')) {
+            handleFile(file, 'ksc');
+        }
+    });
+}
+
+/**
+ * 处理文件加载
+ * @param {File} file 文件对象
+ * @param {string} type 文件类型 (audio/ksc)
+ */
+function handleFile(file, type) {
+    if (type === 'audio') {
+        audio.src = URL.createObjectURL(file);
+        document.getElementById('audio-file-info').textContent = `已加载音频文件: ${file.name} (${formatFileSize(file.size)})`;
+    } else {
+        const reader = new FileReader();
+        reader.onload = e => {
+            parseKSC(e.target.result);
+            document.getElementById('ksc-file-info').textContent = `已加载字幕文件: ${file.name} (${formatFileSize(file.size)})`;
+        };
+        reader.readAsText(file, 'GB18030');
+    }
+}
+
+// ======================
+// 新增工具函数
+// ======================
+/**
+ * 格式化文件大小
+ * @param {number} bytes 文件大小（字节）
+ * @returns {string} 格式化后的文件大小
+ */
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+// ======================
+// 新增全屏控制
+// ======================
+document.getElementById('karaoke-display').addEventListener('click', function() {
+    if (!document.fullscreenElement) {
+        this.requestFullscreen().catch(err => {
+            console.error('全屏请求失败:', err);
+        });
+    } else {
+        document.exitFullscreen();
+    }
+});
+
+// 全屏状态变化事件
+document.addEventListener('fullscreenchange', () => {
+    const display = document.getElementById('karaoke-display');
+    display.style.fontSize = document.fullscreenElement ? '48px' : '24px';
+});
+
+// ======================
+// KSC解析模块
+// ======================
+
+/**
+ * 解析KSC文件内容
+ * @param {string} content KSC文件内容
+ */
+function parseKSC(content) {
+    lyricsData = [];
+    content.split('\n').forEach(line => {
+        if (line.startsWith('karaoke.add(')) {
+            const parts = line.match(/karaoke\.add\('([^']+)', '([^']+)', '([^']+)', '([^']+)'\)/);
+            if (parts && parts.length === 5) {
+                // 精确处理方括号和空格
+                const rawText = parts[3]
+                    .replace(/\[([^\]]+)\]/g, (_,p1) => p1) // 移除方括号但保留内容
+                    .replace(/\s+/g, ' ') // 仅合并连续空格
+                    .trim();
+
+                // 高级分割逻辑
+                const words = [];
+                const regex = /(\[[^\]]+\])|([^[\]]+)/g; // 分组匹配[...]或普通内容
+                let buffer = parts[3];
+                
+                while (true) {
+                    const match = regex.exec(buffer);
+                    if (!match) break;
+                    
+                    if (match[1]) { // 匹配到[...]
+                        // 提取内容并保留所有空格
+                        const content = match[1].slice(1, -1).replace(/ /g, '\u2005'); // 使用特殊空格
+                        words.push(content);
+                        buffer = buffer.slice(match.index + match[0].length);
+                        regex.lastIndex = 0; // 重置正则索引
+                    } else if (match[2]) { // 普通文本
+                        const chars = match[2].split('');
+                        words.push(...chars);
+                        buffer = buffer.slice(match.index + match[2].length);
+                        regex.lastIndex = 0;
+                    }
+                }
+
+                lyricsData.push({
+                    start: parseTime(parts[1]),
+                    end: parseTime(parts[2]),
+                    text: rawText,
+                    timings: parts[4].split(',').map(Number),
+                    words: words,
+                    durations: calculateDurations(
+                        parts[4].split(',').map(Number),
+                        parseTime(parts[2]) - parseTime(parts[1])
+                    )
+                });
+            }
+        }
+    });
+    renderLyricsList();
+}
+
+/**
+ * 时间格式转换 (MM:SS.ms -> 秒)
+ * @param {string} timeStr 时间字符串
+ * @returns {number} 总秒数
+ */
+function parseTime(timeStr) {
+    const [mmss, ms] = timeStr.split('.');
+    const [minutes, seconds] = mmss.split(':');
+    return (parseInt(minutes) * 60) + 
+           parseFloat(seconds) + 
+           (ms ? parseFloat(`0.${ms.padEnd(3, '0')}`) : 0);
+}
+
+/**
+ * 计算每个字的持续时间
+ * @param {number[]} timings 原始时间数组
+ * @param {number} totalDuration 总持续时间（秒）
+ * @returns {number[]} 标准化的持续时间数组
+ */
+function calculateDurations(timings, totalDuration) {
+    const totalMs = timings.reduce((sum, t) => sum + t, 0);
+    return timings.map(t => (t / totalMs) * totalDuration);
+}
+
+// ======================
+// 歌词渲染模块
+// ======================
+
+/**
+ * 渲染歌词列表
+ */
+function renderLyricsList() {
+    const container = document.getElementById('lyrics-list');
+    container.innerHTML = lyricsData.map((lyric, index) => `
+        <div class="lyric-line" data-index="${index}">
+            [${formatTime(lyric.start)}] ${lyric.text}
+        </div>
+    `).join('');
+
+    // 添加歌词点击跳转功能
+    document.querySelectorAll('.lyric-line').forEach(line => {
+        line.addEventListener('click', () => {
+            const index = parseInt(line.dataset.index);
+            audio.currentTime = lyricsData[index].start;
+        });
+    });
+}
+
+/**
+ * 更新主歌词显示
+ */
+function updateMainDisplay() {
+    const currentTime = audio.currentTime;
+    const display = document.getElementById('karaoke-display');
+    
+    // 查找所有活动歌词行和即将显示的歌词行
+    const activeLines = lyricsData
+        .map((lyric, index) => ({...lyric, index}))
+        .filter(l => currentTime >= l.start && currentTime <= l.end);
+        
+    // 查找即将显示的歌词行（提前显示）
+    const upcomingLines = lyricsData
+        .map((lyric, index) => ({...lyric, index}))
+        .filter(l => currentTime >= l.start - upcomingTime && currentTime < l.start);
+
+    // 更新歌词列表高亮
+    document.querySelectorAll('.lyric-line').forEach((line, i) => {
+        const isActive = activeLines.some(l => l.index === i);
+        const isUpcoming = upcomingLines.some(l => l.index === i);
+        line.classList.toggle('active', isActive);
+        line.classList.toggle('upcoming', isUpcoming);
+    });
+
+    // 根据当前样式生成歌词显示
+    const allDisplayLines = [...upcomingLines, ...activeLines];
+    display.innerHTML = allDisplayLines.map(lyric => {
+        let accumulated = 0;
+        const isUpcoming = currentTime < lyric.start;
+        
+        if (currentStyle === 'scanning') {
+            // 扫描样式 - 逐行扫描效果
+            const progress = Math.min(1, (currentTime - lyric.start) / (lyric.end - lyric.start));
+            const widthPercent = progress * 100;
+            
+            return `
+                <div class="scanning-line ${isUpcoming ? 'upcoming' : ''}">
+                    <div class="scanning-text">
+                        <span class="scanning-base">${lyric.text}</span>
+                        <span class="scanning-highlight" style="width: ${isUpcoming ? 0 : widthPercent}%">${lyric.text}</span>
+                    </div>
+                </div>
+            `;
+        } else if (currentStyle === 'karaoke') {
+            // 卡拉OK样式 - 逐字符显示，带扫描效果
+            const charsHtml = lyric.words.map((word, i) => {
+                const start = lyric.start + accumulated;
+                const duration = lyric.durations[i];
+                accumulated += duration;
+                
+                // 处理特殊空格显示
+                const displayWord = word.replace(/\u2005/g, ' '); // 还原为普通空格
+                
+                if (isUpcoming) {
+                    // 提前显示时，所有字都是未激活状态
+                    return `<span class="karaoke-character" data-char="${displayWord}">${displayWord}</span>`;
+                } else {
+                    const isActive = currentTime >= start && currentTime <= start + duration;
+                    const isCompleted = currentTime > start + duration;
+                    
+                    let className = 'karaoke-character';
+                    if (isCompleted) {
+                        className += ' completed';
+                    } else if (isActive) {
+                        className += ' scanning';
+                    }
+                    
+                    return `<span class="${className}" data-char="${displayWord}">${displayWord}</span>`;
+                }
+            }).join('');
+            
+            return `<div class="lyric-block ${isUpcoming ? 'upcoming' : ''}">${charsHtml}</div>`;
+        } else {
+            // 原有样式 - 逐字显示
+            const wordsHtml = lyric.words.map((word, i) => {
+                const start = lyric.start + accumulated;
+                const duration = lyric.durations[i];
+                accumulated += duration;
+                
+                const isActive = !isUpcoming && (currentTime >= start && currentTime <= start + duration);
+                // 处理特殊空格显示
+                const displayWord = word.replace(/\u2005/g, ' '); // 还原为普通空格
+                return `<span class="karaoke-word ${isActive ? 'active' : ''}">${displayWord}</span>`;
+            }).join('');
+            
+            return `<div class="lyric-block ${isUpcoming ? 'upcoming' : ''}">${wordsHtml}</div>`;
+        }
+    }).join('');
+}
+
+/**
+ * 时间格式化显示 (秒 -> MM:SS)
+ * @param {number} seconds 总秒数
+ * @returns {string} 格式化时间
+ */
+function formatTime(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+// ======================
+// 样式切换功能
+// ======================
+
+/**
+ * 初始化样式切换功能
+ */
+function initStyleToggle() {
+    const styleToggle = document.getElementById('style-toggle');
+    
+    // 从本地存储加载保存的样式
+    const savedStyle = localStorage.getItem('kscStyle');
+    if (savedStyle) {
+        currentStyle = savedStyle;
+        updateStyleToggleButton();
+    }
+    
+    // 点击切换样式
+    styleToggle.addEventListener('click', () => {
+        // 循环切换三种样式
+        if (currentStyle === 'original') {
+            currentStyle = 'karaoke';
+        } else if (currentStyle === 'karaoke') {
+            currentStyle = 'scanning';
+        } else {
+            currentStyle = 'original';
+        }
+        
+        updateStyleToggleButton();
+        localStorage.setItem('kscStyle', currentStyle);
+        
+        // 更新显示
+        updateMainDisplay();
+    });
+}
+
+/**
+ * 更新样式切换按钮文本
+ */
+function updateStyleToggleButton() {
+    const styleToggle = document.getElementById('style-toggle');
+    let nextStyle;
+    
+    if (currentStyle === 'original') {
+        nextStyle = '逐字变色';
+    } else if (currentStyle === 'karaoke') {
+        nextStyle = '逐字扫描';
+    } else {
+        nextStyle = '字体放大';
+    }
+    
+    styleToggle.textContent = `切换样式: ${nextStyle}`;
+    styleToggle.classList.toggle('active', currentStyle === 'scanning');
+}
+
+// ======================
+// 播放控制模块
+// ======================
+
+/**
+ * 初始化播放控制
+ */
+function initControls() {
+    // 按钮事件绑定
+    document.getElementById('play-pause').addEventListener('click', togglePlay);
+    document.getElementById('fast-forward').addEventListener('click', () => seek(5));
+    document.getElementById('rewind').addEventListener('click', () => seek(-5));
+
+    // 键盘快捷键
+    document.addEventListener('keydown', e => {
+        switch(e.code) {
+            case 'Space':
+                e.preventDefault();
+                togglePlay();
+                break;
+            case 'ArrowRight':
+                seek(5);
+                break;
+            case 'ArrowLeft':
+                seek(-5);
+                break;
+        }
+    });
+
+    // 音频时间更新事件
+    audio.addEventListener('timeupdate', updateMainDisplay);
+}
+
+/**
+ * 切换播放状态
+ */
+function togglePlay() {
+    audio.paused ? audio.play() : audio.pause();
+}
+
+/**
+ * 跳转播放进度
+ * @param {number} seconds 跳转秒数（正数前进，负数后退）
+ */
+function seek(seconds) {
+    audio.currentTime = Math.max(0, audio.currentTime + seconds);
+}
+
+// ======================
+// 初始化入口
+// ======================
+initDragDrop();
+initControls();
+initStyleToggle();
+</script>
+
+<!-- AUTO_INSERTED_BACK_BUTTON -->
+<script>
+// 自动插入的返回按钮逻辑（兼容 file:// 和 http://）
+if (new URLSearchParams(window.location.search).has('from')) {
+    const backButton = document.createElement('button');
+    backButton.textContent = '返回导航页';
+    backButton.style.cssText = 'position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border: none; border-radius: 5px; cursor: pointer;';
+    
+    backButton.onclick = () => {
+        const params = new URLSearchParams(window.location.search);
+        const depth = parseInt(params.get('depth')) || 0;
+        const backPath = '../'.repeat(depth) + 'index.html';
+        window.location.href = backPath;
+    };
+    
+    document.body.appendChild(backButton);
+}
+</script>
+</body>
+</html>
